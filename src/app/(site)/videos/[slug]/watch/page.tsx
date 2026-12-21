@@ -23,27 +23,26 @@ export default async function WatchPage({ params }: { params: Promise<{ slug: st
     <div className="container-page max-w-4xl py-8">
       <Link href="/dashboard" className="text-link inline-block py-2 text-sm">← My videos</Link>
       <h1 className="mb-2 mt-3 text-2xl font-extrabold sm:text-3xl">{video.title}</h1>
-      <div className="mb-5">
-        <ViewAllowance
-          remaining={current ? current.viewsAllowed - current.viewsUsed : 0}
-          total={current?.viewsAllowed ?? purchases[0].viewsAllowed}
-        />
-      </div>
       {current ? (
+        // the player shows the "views left" label itself, so it changes the moment a viewing completes
         <Player
           videoId={video.id}
           title={video.title}
           hasUnfinishedViewing={Boolean(current.progress)}
           nextViewNumber={current.viewsUsed + 1}
           viewsAllowed={current.viewsAllowed}
+          viewsLeft={current.viewsAllowed - current.viewsUsed}
         />
       ) : (
-        <EmptyState
-          title="You’ve completed both viewings"
-          action={<Link href={`/videos/${slug}`} className="btn btn-outline">Video details</Link>}
-        >
-          Playback is now closed for this purchase. If you need to watch it again, contact Kitez.
-        </EmptyState>
+        <>
+          <div className="mb-5"><ViewAllowance remaining={0} total={purchases[0].viewsAllowed} /></div>
+          <EmptyState
+            title="You’ve completed both viewings"
+            action={<Link href={`/videos/${slug}`} className="btn btn-outline">Video details</Link>}
+          >
+            Playback is now closed for this purchase. If you need to watch it again, contact Kitez.
+          </EmptyState>
+        </>
       )}
       <p className="hint mt-6">
         Your place is saved as you watch. A viewing counts only once most of the video has actually been played.{" "}

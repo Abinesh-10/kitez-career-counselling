@@ -2,8 +2,10 @@
 
 import { LoaderCircle, Play } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ViewAllowance } from "@/components/ui";
 import { createSegmentTracker } from "@/lib/playback-segments";
 import { formatClock } from "@/lib/format";
 
@@ -32,6 +34,8 @@ type Props = {
   hasUnfinishedViewing: boolean;
   nextViewNumber: number;
   viewsAllowed: number;
+  /** viewings left when the page was loaded */
+  viewsLeft: number;
 };
 
 const REPORT_EVERY_MS = 10_000;
@@ -50,7 +54,8 @@ function deviceId() {
   }
 }
 
-export function Player({ videoId, title, hasUnfinishedViewing, nextViewNumber, viewsAllowed }: Props) {
+export function Player({ videoId, title, hasUnfinishedViewing, nextViewNumber, viewsAllowed, viewsLeft }: Props) {
+  const router = useRouter();
   const [lease, setLease] = useState<Lease | null>(null);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<{ message: string; code?: string } | null>(null);
@@ -79,6 +84,8 @@ export function Player({ videoId, title, hasUnfinishedViewing, nextViewNumber, v
       const body = await response.json();
       if (!response.ok) {
         setProblem({ message: body.error ?? "Playback couldn’t start.", code: body.code });
+        // this page was out of date (the viewings are already used): load the real state
+        if (body.code === "no_views_left" || body.code === "not_purchased") router.refresh();
         return;
       }
       setCovered(body.coveredSeconds);
@@ -138,6 +145,9 @@ export function Player({ videoId, title, hasUnfinishedViewing, nextViewNumber, v
             queue.length = 0;
             setCovered(lease.requiredSeconds);
             setCompleted(body.views_remaining);
+            // refresh the numbers around the page, unless this was the last viewing:
+            // that would close the page's player while she is still watching
+            if (body.views_remaining > 0) router.refresh();
           } else if (body.result === "superseded") {
             stop("Playback moved to another device or tab, so it stopped here.", "in_use");
           } else {
@@ -214,13 +224,16 @@ export function Player({ videoId, title, hasUnfinishedViewing, nextViewNumber, v
       window.clearInterval(timer);
       window.removeEventListener("pagehide", onLeave);
     };
-  }, [lease, scriptReady, stop]);
+  }, [lease, scriptReady, stop, router]);
 
+  // once a viewing completes, the label follows it straight away
+  const left = completed ?? viewsLeft;
   const percent = lease ? Math.min(100, Math.round((covered / lease.requiredSeconds) * 100)) : 0;
   const startLabel = hasUnfinishedViewing ? "Resume watching" : `Start viewing ${nextViewNumber} of ${viewsAllowed}`;
 
   return (
     <div>
+      <div className="mb-5"><ViewAllowance remaining={left} total={viewsAllowed} /></div>
       <Script
         src="https://assets.mediadelivery.net/playerjs/playerjs-latest.min.js"
         onReady={() => setScriptReady(true)}
