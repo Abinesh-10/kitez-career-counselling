@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Notice, PageHeader } from "@/components/ui";
+import type { LegalSection } from "@/lib/policies";
 
-export type LegalSection = { title: string; paragraphs?: string[]; points?: string[] };
+export type { LegalSection };
 
 const POLICIES = [
   { href: "/privacy", label: "Privacy policy" },
@@ -53,10 +54,10 @@ export function LegalPage({ path, title, summary, sections, draft = true }: Prop
             {sections.map((section, index) => (
               <section key={section.title} id={anchor(section.title)} className="scroll-mt-24 border-t border-line py-7 first:border-t-0 first:pt-0">
                 <h2 className="text-xl font-extrabold">{index + 1}. {section.title}</h2>
-                {section.paragraphs?.map((p) => <p key={p} className="mt-3 leading-8">{p}</p>)}
+                {section.paragraphs?.map((p, i) => <p key={i} className="mt-3 leading-8">{p}</p>)}
                 {section.points && (
                   <ul className="mt-3 list-disc space-y-2 pl-5 leading-8 marker:text-coral">
-                    {section.points.map((point) => <li key={point}>{point}</li>)}
+                    {section.points.map((point, i) => <li key={i}>{point}</li>)}
                   </ul>
                 )}
               </section>

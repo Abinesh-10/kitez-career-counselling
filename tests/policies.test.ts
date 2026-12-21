@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_POLICIES } from "../src/content/policies";
+import { parsePolicyText, POLICY_SLUGS, sectionsToText } from "../src/lib/policies";
+
+describe("policy text", () => {
+  it("turns every built-in policy into text and back without changing a word", () => {
+    for (const slug of POLICY_SLUGS) {
+      const { sections } = DEFAULT_POLICIES[slug];
+      const parsed = parsePolicyText(sectionsToText(sections));
+      expect(parsed.ok, slug).toBe(true);
+      if (parsed.ok) expect(parsed.sections, slug).toEqual(sections.map((s) => ({ title: s.title, ...(s.paragraphs && { paragraphs: s.paragraphs }), ...(s.points && { points: s.points }) })));
+    }
+  });
+
+  it("reads headings, paragraphs and bullets", () => {
+    const result = parsePolicyText("## Videos\nYou watch online.\n- First point\n* Second point\n\n## Charges\nNone.");
+    expect(result).toEqual({
+      ok: true,
+      sections: [
+        { title: "Videos", paragraphs: ["You watch online."], points: ["First point", "Second point"] },
+        { title: "Charges", paragraphs: ["None."] },
+      ],
+    });
+  });
+
+  it("copes with Windows line endings and stray blank lines", () => {
+    const result = parsePolicyText("\r\n\r\n## A\r\n\r\ntext\r\n\r\n");
+    expect(result).toEqual({ ok: true, sections: [{ title: "A", paragraphs: ["text"] }] });
+  });
+
+  it("explains what is wrong instead of saving something broken", () => {
+    const error = (text: string) => { const r = parsePolicyText(text); return r.ok ? "" : r.error; };
+    expect(error("")).toMatch(/at least one section/);
+    expect(error("Some text with no heading")).toMatch(/Line 1.*heading/);
+    expect(error("## Empty\n## Next\ntext")).toMatch(/“Empty” has no text/);
+    expect(error("## Same\ntext\n## same\nmore")).toMatch(/Two sections are called/);
+    expect(error("## \ntext")).toMatch(/heading is empty/);
+    expect(error("## " + "x".repeat(121) + "\ntext")).toMatch(/under 120/);
+    expect(error("## A\n" + "y".repeat(2001))).toMatch(/too long/);
+  });
+});

@@ -1,6 +1,6 @@
 /**
- * Content Kitez supplies. Admin editing of these is planned for Phase 2;
- * until then a developer edits this file.
+ * The profile shown until the counsellor saves her own in Admin → Profile and contact.
+ * After that the saved values are used and this file only acts as the fallback.
  *
  * Add only real, approved information. Empty values show an honest
  * "to be published" state or hide the section.

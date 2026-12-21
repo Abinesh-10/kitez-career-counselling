@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFormResult } from "@/components/form";
 import { Patang } from "@/components/patang";
-import { counsellor } from "@/content/site";
 
 type Point = { x: number; y: number };
 const FLIGHT_MS = 2400;
@@ -18,9 +17,9 @@ const curve = (a: Point, b: Point, c: Point, t: number): Point => ({
 
 /**
  * When an enquiry has really been sent, a kite lifts off the button 
- * and flies to Premalatha. It only plays on success, so it never claims a delivery that failed.
+ * and flies to the counsellor. It only plays on success, so it never claims a delivery that failed.
  */
-export function KiteDelivery() {
+export function KiteDelivery({ photoUrl, name }: { photoUrl: string; name: string }) {
   const result = useFormResult();
   const marker = useRef<HTMLSpanElement>(null);
   const [flight, setFlight] = useState<{ id: number; from: Point } | null>(null);
@@ -35,12 +34,12 @@ export function KiteDelivery() {
   return (
     <>
       <span ref={marker} aria-hidden className="hidden" />
-      {flight && typeof document !== "undefined" && createPortal(<Flight key={flight.id} from={flight.from} onDone={() => setFlight(null)} />, document.body)}
+      {flight && typeof document !== "undefined" && createPortal(<Flight key={flight.id} from={flight.from} photoUrl={photoUrl} name={name} onDone={() => setFlight(null)} />, document.body)}
     </>
   );
 }
 
-function Flight({ from, onDone }: { from: Point; onDone: () => void }) {
+function Flight({ from, photoUrl, name, onDone }: { from: Point; photoUrl: string; name: string; onDone: () => void }) {
   const card = useRef<HTMLDivElement>(null);
   const kite = useRef<HTMLDivElement>(null);
   const [landed, setLanded] = useState(false);
@@ -85,12 +84,12 @@ function Flight({ from, onDone }: { from: Point; onDone: () => void }) {
       <div ref={card} role="status" className="absolute right-4 top-24 flex w-[min(21rem,calc(100vw-2rem))] items-center gap-4 rounded-md border-t-4 border-gold bg-brand-dark p-4 text-white shadow-xl sm:right-8">
         <div className="relative size-[68px] shrink-0">
           <div className="relative size-full overflow-hidden rounded-full border-2 border-white/70">
-            <Image src={counsellor.photo} alt="" fill sizes="68px" className="object-cover" />
+            <Image src={photoUrl} alt="" fill sizes="68px" className="object-cover" />
           </div>
           {landed && <span aria-hidden className="pulse-once absolute inset-0 rounded-full border-2 border-gold" />}
         </div>
         <div className="min-w-0">
-          <p className="font-display text-lg font-extrabold leading-tight">{landed ? "Sent to Premalatha Ma’am" : "On its way to Premalatha Ma’am…"}</p>
+          <p className="font-display text-lg font-extrabold leading-tight">{landed ? `Sent to ${name} Ma’am` : `On its way to ${name} Ma’am…`}</p>
           <p className="mt-1 text-sm leading-5 text-white/80">{landed ? "Your enquiry is now in her inbox. She will get back to you the way you chose." : "Your enquiry is flying over now."}</p>
         </div>
       </div>

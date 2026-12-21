@@ -129,9 +129,11 @@ type FieldProps = {
   children?: React.ReactNode;
   /** for file inputs: larger files are reported as soon as they are chosen */
   maxBytes?: number;
+  /** for textareas: how many lines tall the box starts */
+  rows?: number;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "defaultValue" | "name" | "children">;
 
-export function Field({ name, label, hint, defaultValue, as = "input", children, className = "", maxBytes, ...props }: FieldProps) {
+export function Field({ name, label, hint, defaultValue, as = "input", children, className = "", maxBytes, rows, ...props }: FieldProps) {
   const state = useContext(FormState);
   const id = useId();
   const [sizeError, setSizeError] = useState("");
@@ -148,7 +150,7 @@ export function Field({ name, label, hint, defaultValue, as = "input", children,
     <div className={`field ${className}`}>
       <label htmlFor={id} className="label">{label}</label>
       {as === "textarea" ? (
-        <textarea {...common} rows={4} defaultValue={initial} required={props.required} maxLength={props.maxLength} placeholder={props.placeholder} />
+        <textarea {...common} rows={rows ?? 4} defaultValue={initial} required={props.required} maxLength={props.maxLength} placeholder={props.placeholder} />
       ) : as === "select" ? (
         // keyed so the echoed value survives React's form reset
         <select {...common} key={String(initial)} defaultValue={initial} required={props.required} disabled={props.disabled}>

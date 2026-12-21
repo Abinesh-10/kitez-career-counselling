@@ -5,11 +5,13 @@ import { ActionForm, Checkbox, Field, SubmitButton } from "@/components/form";
 import { KiteDelivery } from "@/components/kite-delivery";
 import { Patang } from "@/components/patang";
 import { whatsappLink } from "@/lib/brand";
+import { getContact, getCounsellor } from "@/lib/data/site-content";
 import { EDUCATION_LEVELS, ENQUIRY_STREAMS, GUIDANCE_AREAS } from "@/lib/enquiry";
 
 const options = (values: string[]) => values.map((v) => <option key={v} value={v}>{v}</option>);
 
-export function EnquiryForm() {
+export async function EnquiryForm() {
+  const counsellor = await getCounsellor();
   return (
     <ActionForm action={submitEnquiry}>
       <div className="grid gap-5 sm:grid-cols-2">
@@ -49,13 +51,13 @@ export function EnquiryForm() {
         <span data-kite-icon className="inline-block"><Patang className="h-5 w-4 -rotate-12" /></span>
         Send enquiry
       </SubmitButton>
-      <KiteDelivery />
+      <KiteDelivery photoUrl={counsellor.photoUrl} name={counsellor.name} />
     </ActionForm>
   );
 }
 
-export function EnquirySection() {
-  const whatsapp = whatsappLink();
+export async function EnquirySection() {
+  const whatsapp = whatsappLink((await getContact()).whatsapp);
   return (
     <section id="enquiry" aria-labelledby="enquiry-heading" className="scroll-mt-20 bg-sand">
       <div className="container-page grid gap-10 py-16 sm:py-20 lg:grid-cols-[1fr_1.35fr] lg:gap-16">

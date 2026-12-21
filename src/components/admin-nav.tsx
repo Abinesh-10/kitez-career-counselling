@@ -25,6 +25,8 @@ const SECTIONS = [
       { href: "/admin/videos", label: "Videos" },
       { href: "/admin/resources", label: "Workbooks" },
       { href: "/admin/categories", label: "Categories" },
+      { href: "/admin/profile", label: "Profile and contact" },
+      { href: "/admin/policies", label: "Policy pages" },
     ],
   },
   {

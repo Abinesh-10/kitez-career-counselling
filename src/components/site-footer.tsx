@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { brand, whatsappLink } from "@/lib/brand";
+import { getContact } from "@/lib/data/site-content";
 
 function Column({ title, links }: { title: string; links: { href: string; label: string }[] }) {
   return (
@@ -19,9 +20,9 @@ function Column({ title, links }: { title: string; links: { href: string; label:
   );
 }
 
-export function SiteFooter() {
-  const { email, phone, address, hours, instagramUrl } = brand.contact;
-  const whatsapp = whatsappLink();
+export async function SiteFooter() {
+  const { email, phone, address, hours, instagramUrl, whatsapp: whatsappNumber } = await getContact();
+  const whatsapp = whatsappLink(whatsappNumber);
   const hasContact = Boolean(email || phone || address || hours || whatsapp || instagramUrl);
 
   return (

@@ -1,6 +1,7 @@
 /**
- * Kitez branding and contact details. Every page reads from here.
- * Leave a contact value empty to hide it; never publish unverified details.
+ * Kitez branding. The contact details here are only the starting values: once the
+ * counsellor saves her own in Admin → Profile and contact, those are used instead.
+ * Leave a value empty to hide it; never publish unverified details.
  */
 export const brand = {
   name: "Kitez",
@@ -19,9 +20,9 @@ export const brand = {
   },
 };
 
-export const whatsappLink = () =>
-  /^\d{10,15}$/.test(brand.contact.whatsapp)
-    ? `https://wa.me/${brand.contact.whatsapp}?text=${encodeURIComponent("Hello Kitez, I would like to know about career counselling.")}`
+export const whatsappLink = (number: string) =>
+  /^\d{10,15}$/.test(number)
+    ? `https://wa.me/${number}?text=${encodeURIComponent("Hello Kitez, I would like to know about career counselling.")}`
     : null;
 
 /**

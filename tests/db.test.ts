@@ -113,6 +113,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/0011_manual_upi.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0013_time_requests.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0014_hold_and_booking_fixes.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0015_site_content.sql", "utf8"));
 }, 60_000);
 
 describe("accounts", () => {
@@ -1273,5 +1274,46 @@ describe("manual UPI payments", () => {
         await expect(as(a, () => db.query(`select public.${call}`)), call).rejects.toThrow("permission denied");
       }
     });
+  });
+});
+
+describe("content the counsellor edits", () => {
+  const profile = (extra = "") => `insert into public.site_profile (counsellor_name, role, introduction${extra ? ", " + extra.split("=")[0] : ""}) values ('Ma''am', 'Founder', 'A short introduction.'${extra ? ", " + extra.split("=")[1] : ""})`;
+
+  it("keeps one profile and one contact row, and saving again replaces it", async () => {
+    await db.exec("delete from public.site_profile; delete from public.site_contact");
+    await db.exec(profile());
+    await expect(db.exec("insert into public.site_profile (id, counsellor_name, role, introduction) values (false, 'x y', 'ab', 'long enough text')")).rejects.toThrow();
+    await db.exec(`insert into public.site_profile (id, counsellor_name, role, introduction) values (true, 'New Name', 'Founder', 'A short introduction.')
+      on conflict (id) do update set counsellor_name = excluded.counsellor_name`);
+    expect((await one<{ n: number; name: string }>("select count(*)::int as n, max(counsellor_name) as name from public.site_profile"))).toEqual({ n: 1, name: "New Name" });
+  });
+
+  it("refuses values the pages can't show", async () => {
+    await db.exec("delete from public.site_contact");
+    await expect(db.exec("insert into public.site_contact (whatsapp) values ('98 765')")).rejects.toThrow();
+    await expect(db.exec("insert into public.policy_pages (slug, summary, body) values ('cookies', 's', 'b')")).rejects.toThrow();
+    await expect(db.exec("insert into public.policy_pages (slug, summary, body) values ('terms', '', 'b')")).rejects.toThrow();
+    await db.exec("insert into public.site_contact (whatsapp) values ('919876543210')");
+  });
+
+  it("starts policy pages as drafts", async () => {
+    await db.exec("delete from public.policy_pages");
+    await db.exec("insert into public.policy_pages (slug, summary, body) values ('privacy', 's', '## A\ntext')");
+    expect((await one<{ is_draft: boolean }>("select is_draft from public.policy_pages where slug = 'privacy'")).is_draft).toBe(true);
+  });
+
+  it("is invisible to the browser roles", async () => {
+    for (const role of ["anon", "authenticated"]) {
+      await db.exec(`set role ${role}`);
+      try {
+        for (const table of ["site_profile", "site_contact", "policy_pages"]) {
+          await expect(db.query(`select * from public.${table}`), `${role} ${table}`).rejects.toThrow("permission denied");
+          await expect(db.exec(`delete from public.${table}`), `${role} delete ${table}`).rejects.toThrow("permission denied");
+        }
+      } finally {
+        await db.exec("reset role");
+      }
+    }
   });
 });

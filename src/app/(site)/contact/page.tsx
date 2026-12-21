@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EnquiryForm } from "@/components/enquiry-section";
 import { Patang } from "@/components/patang";
-import { brand, whatsappLink } from "@/lib/brand";
+import { whatsappLink } from "@/lib/brand";
+import { getContact } from "@/lib/data/site-content";
 
 export const metadata: Metadata = {
   title: "Contact us",
@@ -11,9 +12,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-export default function ContactPage() {
-  const { email, phone, address, hours, instagramUrl } = brand.contact;
-  const whatsapp = whatsappLink();
+export default async function ContactPage() {
+  const { email, phone, address, hours, instagramUrl, whatsapp: whatsappNumber } = await getContact();
+  const whatsapp = whatsappLink(whatsappNumber);
   const rows = [
     phone && ["Phone", <a key="p" className="text-link" href={`tel:${phone.replace(/\s/g, "")}`}>{phone}</a>],
     email && ["Email", <a key="e" className="text-link" href={`mailto:${email}`}>{email}</a>],
