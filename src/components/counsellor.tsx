@@ -12,7 +12,7 @@ export async function CounsellorPhoto({ priority = false, onDark = false }: { pr
       <div className="relative aspect-square overflow-hidden rounded-[3px] bg-brand-dark">
         <Image
           src={counsellor.photoUrl} alt={`${counsellor.name}, founder of Kitez`} fill priority={priority}
-          sizes="(min-width: 640px) 27rem, 90vw" className="object-cover"
+          sizes="(min-width: 640px) 27rem, 90vw" quality={92} className="object-cover"
         />
       </div>
       <figcaption className={`flex flex-wrap items-baseline justify-between gap-x-4 border-b-2 py-3 ${onDark ? "border-gold text-white" : "border-brand text-ink"}`}>

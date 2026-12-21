@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { fitWithin, PHOTO_KEEP_BYTES, PHOTO_MAX_SIDE } from "@/lib/image-fit";
+import { fitWithin, PHOTO_MAX_SIDE } from "@/lib/image-fit";
 import { MAX_PHOTO_BYTES } from "@/lib/site-media";
 
 const KEEP_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -45,7 +45,7 @@ export function PhotoPicker({ name, label, hint }: { name: string; label: string
       return;
     }
     const { width, height } = fitWithin(bitmap.width, bitmap.height);
-    const small = file.size <= PHOTO_KEEP_BYTES && width === bitmap.width && height === bitmap.height && KEEP_TYPES.includes(file.type);
+    const small = file.size <= MAX_PHOTO_BYTES && width === bitmap.width && height === bitmap.height && KEEP_TYPES.includes(file.type);
     if (small) {
       bitmap.close();
       send(file);
@@ -53,18 +53,29 @@ export function PhotoPicker({ name, label, hint }: { name: string; label: string
       return;
     }
 
-    const canvas = document.createElement("canvas");
-    canvas.width = width; canvas.height = height;
-    const context = canvas.getContext("2d");
-    if (!context) { setError("This browser can’t resize pictures. Choose a smaller photo."); bitmap.close(); return; }
-    // a transparent PNG would turn black as a JPEG
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, width, height);
-    context.drawImage(bitmap, 0, 0, width, height);
+    // shrink in halves, which keeps far more detail than one big jump
+    let source: CanvasImageSource = bitmap;
+    let currentWidth = bitmap.width, currentHeight = bitmap.height;
+    let canvas = document.createElement("canvas");
+    while (true) {
+      const nextWidth = Math.max(width, Math.round(currentWidth / 2)), nextHeight = Math.max(height, Math.round(currentHeight / 2));
+      canvas = document.createElement("canvas");
+      canvas.width = nextWidth; canvas.height = nextHeight;
+      const context = canvas.getContext("2d");
+      if (!context) { setError("This browser can’t resize pictures. Choose a smaller photo."); bitmap.close(); return; }
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      // a transparent PNG would turn black as a JPEG
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, nextWidth, nextHeight);
+      context.drawImage(source, 0, 0, nextWidth, nextHeight);
+      source = canvas; currentWidth = nextWidth; currentHeight = nextHeight;
+      if (nextWidth === width && nextHeight === height) break;
+    }
     bitmap.close();
 
     let blob: Blob | null = null;
-    for (const quality of [0.88, 0.75, 0.6, 0.45]) {
+    for (const quality of [0.95, 0.9, 0.82, 0.72, 0.6, 0.45]) {
       blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
       if (blob && blob.size <= MAX_PHOTO_BYTES) break;
     }

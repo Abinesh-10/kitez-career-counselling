@@ -34,6 +34,7 @@ const contentSecurityPolicy = Object.entries({
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
+    qualities: [75, 92],
     remotePatterns: supabaseHost
       ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }]
       : [],

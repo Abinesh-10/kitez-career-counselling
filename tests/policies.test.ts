@@ -43,9 +43,9 @@ describe("policy text", () => {
 import { fitWithin } from "../src/lib/image-fit";
 
 describe("photo sizing", () => {
-  it("shrinks large photos to a longest side of 1600 and keeps their shape", () => {
-    expect(fitWithin(4000, 3000)).toEqual({ width: 1600, height: 1200 });
-    expect(fitWithin(3000, 4000)).toEqual({ width: 1200, height: 1600 });
+  it("shrinks large photos to a longest side of 2000 and keeps their shape", () => {
+    expect(fitWithin(4000, 3000)).toEqual({ width: 2000, height: 1500 });
+    expect(fitWithin(3000, 4000)).toEqual({ width: 1500, height: 2000 });
   });
   it("never enlarges a small photo", () => {
     expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 });
