@@ -65,6 +65,15 @@ export async function register(_: ActionState, form: FormData): Promise<ActionSt
           : "We couldn’t create the account. If you already have one, log in or reset your password.";
     return { ok: false, message, values };
   }
+  // for an address that already has an account, Supabase pretends it worked and sends no email;
+  // the only sign is a user with no identities
+  if (result.user && result.user.identities?.length === 0) {
+    return {
+      ok: false,
+      message: "This email already has an account, so no new email was sent. Log in instead, or choose “Forgot password” if you can’t remember it.",
+      values,
+    };
+  }
   if (result.session) redirect(next);
   return {
     ok: true,
