@@ -15,6 +15,24 @@ export default async function Settings() {
   return (
     <AdminPage title="Settings">
       <div className="max-w-xl">
+        <h2 className="mb-1 text-xl font-bold">Your website</h2>
+        <p className="mb-4 text-sm leading-6 text-muted">Change what visitors see on the website, without needing a developer.</p>
+        <ul className="mb-12 grid gap-3 sm:grid-cols-2">
+          <li>
+            <Link href="/admin/profile" className="block rounded-lg border border-line bg-surface p-4 hover:border-lagoon">
+              <span className="block font-bold text-brand">Profile and contact</span>
+              <span className="mt-1 block text-sm leading-6 text-muted">Your photo, name, about text, phone, WhatsApp, email, address and social links.</span>
+            </Link>
+          </li>
+          <li>
+            <Link href="/admin/policies" className="block rounded-lg border border-line bg-surface p-4 hover:border-lagoon">
+              <span className="block font-bold text-brand">Policy pages</span>
+              <span className="mt-1 block text-sm leading-6 text-muted">Privacy, terms, refund policy and delivery pages.</span>
+            </Link>
+          </li>
+        </ul>
+
+        <h2 className="mb-4 text-xl font-bold">Viewing and booking rules</h2>
         <ActionForm action={saveSettings}>
           <Field
             name="threshold" label="Completion threshold (%)" inputMode="numeric"
