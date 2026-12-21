@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { saveContact, saveProfile } from "@/app/actions/admin-site";
 import { AdminPage } from "@/components/admin-ui";
-import { ActionForm, Checkbox, Field, SubmitButton } from "@/components/form";
+import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { PhotoPicker } from "@/components/photo-picker";
+import { counsellor as builtInCounsellor } from "@/content/site";
 import { getContact, getCounsellor } from "@/lib/data/site-content";
 
 export const metadata: Metadata = { title: "Profile and contact" };
@@ -19,18 +19,10 @@ export default async function ProfileAndContact() {
         <h2 className="mb-1 text-xl font-bold">Your profile</h2>
         <p className="mb-5 text-sm leading-6 text-muted">Shown on the home page and wherever the site introduces you.</p>
         <ActionForm action={saveProfile}>
-          <div className="flex flex-wrap items-center gap-5">
-            <div className="relative size-32 shrink-0 overflow-hidden rounded-sm border border-line bg-brand-dark">
-              <Image src={profile.photoUrl} alt={`Your current photo`} fill sizes="128px" className="object-cover" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <PhotoPicker
-                name="photo" label="Change your photo"
-                hint="Any photo from your phone or computer will do. A square picture of your face works best. Leave this empty to keep the current photo."
-              />
-              {profile.photoPath && <Checkbox name="removePhoto" label="Go back to the original photo built into the site" />}
-            </div>
-          </div>
+          <PhotoPicker
+            name="photo" removeName="removePhoto" currentUrl={profile.photoUrl}
+            originalUrl={builtInCounsellor.photo} hasCustomPhoto={Boolean(profile.photoPath)}
+          />
           <Field name="name" label="Your name" defaultValue={profile.name} autoComplete="off" required />
           <Field name="role" label="Your role" defaultValue={profile.role} hint="Shown as “Academic Consultant and Founder of Kitez”." required />
           <Field
