@@ -63,7 +63,7 @@ export async function saveProfile(_: ActionState, form: FormData): Promise<Actio
   const file = form.get("photo");
   let newPath: string | null = null;
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_PHOTO_BYTES) return fail("That photo is larger than 2.5 MB. Choose a smaller one.", values);
+    if (file.size > MAX_PHOTO_BYTES) return fail("That photo is too large to send. Choose another photo, or reload the page and try again.", values);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const kind = imageType(bytes);
     if (!kind) return fail("That file isn’t a JPEG, PNG or WebP picture.", values);

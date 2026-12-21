@@ -3,8 +3,8 @@ import Image from "next/image";
 import { saveContact, saveProfile } from "@/app/actions/admin-site";
 import { AdminPage } from "@/components/admin-ui";
 import { ActionForm, Checkbox, Field, SubmitButton } from "@/components/form";
+import { PhotoPicker } from "@/components/photo-picker";
 import { getContact, getCounsellor } from "@/lib/data/site-content";
-import { MAX_PHOTO_BYTES } from "@/lib/site-media";
 
 export const metadata: Metadata = { title: "Profile and contact" };
 
@@ -24,9 +24,9 @@ export default async function ProfileAndContact() {
               <Image src={profile.photoUrl} alt={`Your current photo`} fill sizes="128px" className="object-cover" />
             </div>
             <div className="min-w-0 flex-1">
-              <Field
-                name="photo" label="Change your photo" type="file" accept="image/jpeg,image/png,image/webp" maxBytes={MAX_PHOTO_BYTES}
-                hint="A square picture of your face works best. JPEG, PNG or WebP, up to 2.5 MB. Leave this empty to keep the current photo."
+              <PhotoPicker
+                name="photo" label="Change your photo"
+                hint="Any photo from your phone or computer will do. A square picture of your face works best. Leave this empty to keep the current photo."
               />
               {profile.photoPath && <Checkbox name="removePhoto" label="Go back to the original photo built into the site" />}
             </div>
