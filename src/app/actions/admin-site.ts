@@ -2,18 +2,21 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { emailField, parseForm, phoneField, type ActionState } from "@/lib/forms";
 import { isPolicySlug, MAX_POLICY_CHARS, parsePolicyText } from "@/lib/policies";
+import { savedUrl, type SavedKey } from "@/lib/saved";
 import { MAX_PHOTO_BYTES, SITE_MEDIA_BUCKET } from "@/lib/site-media";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Server Actions are public HTTP endpoints: every export starts with requireAdmin().
 
-const done = (message: string, values?: Record<string, string>): ActionState => {
+/** After a save, take the admin to a page that says plainly what was saved. */
+const done = (saved: SavedKey, policySlug?: string): never => {
   revalidatePath("/", "layout");
-  return { ok: true, message, values };
+  redirect(savedUrl(saved, policySlug));
 };
 const fail = (message: string, values?: Record<string, string>): ActionState => ({ ok: false, message, values });
 
@@ -85,7 +88,7 @@ export async function saveProfile(_: ActionState, form: FormData): Promise<Actio
   }
   // the old picture is only deleted once the new profile is safely saved
   if (oldPath && oldPath !== photoPath) await db.storage.from(SITE_MEDIA_BUCKET).remove([oldPath]);
-  return done(newPath ? "Saved. Your new photo is now on the site." : "Saved. The site now shows these details.", values);
+  return done(newPath ? "photo" : "profile");
 }
 
 const contactSchema = z.object({
@@ -108,7 +111,7 @@ export async function saveContact(_: ActionState, form: FormData): Promise<Actio
     hours: data.hours, instagram_url: data.instagramUrl, updated_at: new Date().toISOString(),
   }, { onConflict: "id" });
   if (error) return fail(notSetUp(error) ? NOT_SET_UP : "The contact details couldn’t be saved.", values);
-  return done("Saved. Anything left blank is hidden on the site.", values);
+  return done("contact");
 }
 
 const policySchema = z.object({
@@ -129,9 +132,7 @@ export async function savePolicy(_: ActionState, form: FormData): Promise<Action
     is_draft: form.get("draft") === "on", updated_at: new Date().toISOString(),
   }, { onConflict: "slug" });
   if (error) return fail(notSetUp(error) ? NOT_SET_UP : "The page couldn’t be saved.", values);
-  return done(form.get("draft") === "on"
-    ? "Saved. The page shows a “Draft for approval” notice until you turn it off."
-    : "Saved and published. The “Draft for approval” notice is off.", values);
+  return done(form.get("draft") === "on" ? "policy-draft" : "policy-published", data.slug);
 }
 
 export async function resetPolicy(_: ActionState, form: FormData): Promise<ActionState> {
@@ -140,5 +141,5 @@ export async function resetPolicy(_: ActionState, form: FormData): Promise<Actio
   if (!isPolicySlug(slug)) return fail("Unknown page.");
   const { error } = await createAdminClient().from("policy_pages").delete().eq("slug", slug);
   if (error) return fail(notSetUp(error) ? NOT_SET_UP : "The page couldn’t be reset.");
-  return done("Back to the original wording.");
+  return done("policy-reset");
 }

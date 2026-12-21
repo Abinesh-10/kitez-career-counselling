@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_POLICIES } from "../src/content/policies";
 import { parsePolicyText, POLICY_SLUGS, sectionsToText } from "../src/lib/policies";
+import { isSavedKey, SAVED_MESSAGES, savedUrl } from "../src/lib/saved";
 
 describe("policy text", () => {
   it("turns every built-in policy into text and back without changing a word", () => {
@@ -50,5 +51,20 @@ describe("photo sizing", () => {
   it("never enlarges a small photo", () => {
     expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 });
     expect(fitWithin(1, 1)).toEqual({ width: 1, height: 1 });
+  });
+});
+
+describe("after saving", () => {
+  it("sends profile and contact saves to Settings, and policy saves to the policy list", () => {
+    expect(savedUrl("profile")).toBe("/admin/settings?saved=profile");
+    expect(savedUrl("photo")).toBe("/admin/settings?saved=photo");
+    expect(savedUrl("contact")).toBe("/admin/settings?saved=contact");
+    expect(savedUrl("policy-published", "refund-policy")).toBe("/admin/policies?saved=policy-published&page=refund-policy");
+    expect(savedUrl("policy-reset")).toBe("/admin/policies?saved=policy-reset");
+  });
+
+  it("only accepts known keys, so the address can't put its own words on the screen", () => {
+    for (const key of Object.keys(SAVED_MESSAGES)) expect(isSavedKey(key)).toBe(true);
+    for (const bad of ["", "toString", "__proto__", "<b>hi</b>", undefined, 5]) expect(isSavedKey(bad)).toBe(false);
   });
 });

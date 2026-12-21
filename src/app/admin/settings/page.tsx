@@ -4,17 +4,20 @@ import { saveSettings } from "@/app/actions/admin";
 import { saveUpiSettings } from "@/app/actions/admin-upi";
 import { AdminPage } from "@/components/admin-ui";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
+import { SavedNotice } from "@/components/saved-notice";
 import { adminDb, must } from "@/lib/data/admin";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default async function Settings() {
+export default async function Settings({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+  const { saved } = await searchParams;
   const db = await adminDb();
   const settings = must(await db.from("app_settings").select("completion_threshold, max_starts_per_session, hold_minutes, student_reschedule_hours").single());
   const upi = must(await db.from("app_settings").select("upi_id, upi_payee_name").single());
   return (
     <AdminPage title="Settings">
       <div className="max-w-xl">
+        <SavedNotice saved={saved} />
         <h2 className="mb-1 text-xl font-bold">Your website</h2>
         <p className="mb-4 text-sm leading-6 text-muted">Change what visitors see on the website, without needing a developer.</p>
         <ul className="mb-12 grid gap-3 sm:grid-cols-2">
