@@ -14,6 +14,8 @@ export async function POST(request: Request) {
   // the signature covers the exact bytes received, so read before parsing
   const raw = await request.text();
   if (!verifyWebhookSignature(raw, request.headers.get("x-razorpay-signature") ?? "", webhookSecret)) {
+    // a real Razorpay call failing here almost always means the secret differs from the one in Razorpay
+    console.warn("Razorpay webhook rejected: signature does not match");
     return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
   }
 
@@ -25,7 +27,10 @@ export async function POST(request: Request) {
   }
 
   const action = webhookAction(event);
-  if (!action) return NextResponse.json({ received: true, ignored: true });
+  if (!action) {
+    console.info("Razorpay webhook received:", event.event, "(nothing to do)");
+    return NextResponse.json({ received: true, ignored: true });
+  }
 
   // every database function is idempotent, so redelivery is harmless
   const { data, error } = await createAdminClient().rpc(action.fn, action.args);
@@ -33,6 +38,7 @@ export async function POST(request: Request) {
     console.error("Webhook processing failed", event.event, error.message);
     return NextResponse.json({ error: "Processing failed." }, { status: 500 }); // Razorpay will retry
   }
+  console.info("Razorpay webhook received:", event.event, "->", action.fn, data?.result ?? "done");
   if (data?.result === "amount_mismatch" || data?.result === "needs_refund") {
     console.warn("Payment needs attention", data.result, event.event);
   }
