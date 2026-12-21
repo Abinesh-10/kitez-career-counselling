@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, LoaderCircle, X } from "lucide-react";
+import { CircleCheck, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { createContext, useActionState, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -120,6 +120,27 @@ export function ActionForm({
   );
 }
 
+/** A password box with an eye button to show or hide what has been typed. */
+function PasswordInput({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <div className="relative">
+      <input {...props} type={visible ? "text" : "password"} className={`${className ?? ""} pr-12`} />
+      <button
+        type="button"
+        onClick={() => setVisible((value) => !value)}
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+        title={visible ? "Hide password" : "Show password"}
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-sm text-muted hover:text-brand focus-visible:text-brand"
+      >
+        <Icon aria-hidden size={20} strokeWidth={1.75} />
+      </button>
+    </div>
+  );
+}
+
 type FieldProps = {
   name: string;
   label: string;
@@ -156,6 +177,8 @@ export function Field({ name, label, hint, defaultValue, as = "input", children,
         <select {...common} key={String(initial)} defaultValue={initial} required={props.required} disabled={props.disabled}>
           {children}
         </select>
+      ) : props.type === "password" ? (
+        <PasswordInput {...props} {...common} defaultValue={initial} />
       ) : (
         <input
           {...props} {...common} defaultValue={initial} data-max-bytes={maxBytes}
