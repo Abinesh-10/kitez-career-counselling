@@ -116,6 +116,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/0015_site_content.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0017_service_joining_details.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0018_booking_joining_details.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0019_site_testimonials.sql", "utf8"));
 }, 60_000);
 
 describe("accounts", () => {
@@ -1448,5 +1449,38 @@ describe("joining details", () => {
     const booking = await book(user, slot, false);
     await db.query("insert into public.counselling_booking_details (booking_id, meeting_details) values ($1, 'secret link')", [booking]);
     expect((await seenBy(user)).has(booking)).toBe(false);
+  });
+});
+
+describe("testimonials", () => {
+  const insert = (quote: string, attribution: string, relation: string, permission: boolean) =>
+    db.query(
+      "insert into public.site_testimonials (quote, attribution, relation, permission_on_file) values ($1, $2, $3, $4)",
+      [quote, attribution, relation, permission],
+    );
+
+  it("accepts feedback only when written permission is confirmed", async () => {
+    await insert("Very clear guidance for our daughter.", "Parent of a Class 12 student", "Parent", true);
+    await expect(insert("Very clear guidance for our daughter.", "Parent of a Class 12 student", "Parent", false)).rejects.toThrow();
+  });
+
+  it("rejects an empty or oversized quote, a missing name, and an unknown relation", async () => {
+    await expect(insert("short", "Parent", "Parent", true)).rejects.toThrow();
+    await expect(insert("x".repeat(601), "Parent", "Parent", true)).rejects.toThrow();
+    await expect(insert("A perfectly good quote here.", " ", "Parent", true)).rejects.toThrow();
+    await expect(insert("A perfectly good quote here.", "Someone", "Teacher", true)).rejects.toThrow();
+  });
+
+  it("is published by default and cannot be read from the website", async () => {
+    const row = await one<{ is_published: boolean }>("select is_published from public.site_testimonials limit 1");
+    expect(row.is_published).toBe(true);
+    for (const role of ["anon", "authenticated"]) {
+      await db.exec(`set role ${role}`);
+      try {
+        await expect(db.query("select * from public.site_testimonials")).rejects.toThrow();
+      } finally {
+        await db.exec("reset role");
+      }
+    }
   });
 });

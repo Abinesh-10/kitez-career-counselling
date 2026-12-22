@@ -1,6 +1,6 @@
 import { FAQ } from "@/content/faq";
 import { brand } from "@/lib/brand";
-import { getContact } from "@/lib/data/site-content";
+import { getContact, getCounsellor } from "@/lib/data/site-content";
 import { publicEnv } from "@/lib/env";
 
 /**
@@ -10,11 +10,12 @@ import { publicEnv } from "@/lib/env";
  */
 export async function GET() {
   const site = publicEnv.siteUrl.replace(/\/$/, "");
-  const contact = await getContact();
+  const [contact, counsellor] = await Promise.all([getContact(), getCounsellor()]);
+  const credentials = counsellor.qualificationList.length ? `, ${counsellor.qualificationList.join(", ")}` : "";
   const lines = [
     `# ${brand.fullName}`,
     "",
-    "> Online career counselling for Class 8–12 students and their parents across Tamil Nadu, from Erode. One-to-one counselling, group counselling, career aptitude assessment and admission guidance with Premalatha, a certified career analyst.",
+    `> Online career counselling for Class 8–12 students and their parents across Tamil Nadu, from Erode. One-to-one counselling, group counselling, career aptitude assessment and admission guidance with ${counsellor.name}${credentials}.`,
     "",
     "Kitez is based in Erode, Tamil Nadu. Counselling is offered online. Fees are shown on each session before payment, and bookings are confirmed after payment is verified.",
     "",

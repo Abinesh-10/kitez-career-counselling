@@ -11,7 +11,8 @@ export async function CounsellorPhoto({ priority = false, onDark = false }: { pr
       <Patang onDark={onDark} className="absolute -left-4 -top-12 z-10 h-28 w-24 -rotate-[18deg] drop-shadow-md sm:-left-12" />
       <div className="relative aspect-square overflow-hidden rounded-[3px] bg-brand-dark">
         <Image
-          src={counsellor.photoUrl} alt={`${counsellor.name}, founder of Kitez`} fill priority={priority}
+          src={counsellor.photoUrl} alt={`${counsellor.name}, founder of Kitez`} fill
+          {...(priority ? { loading: "eager" as const, fetchPriority: "high" as const } : {})}
           sizes="(min-width: 640px) 27rem, 90vw" quality={92} className="object-cover"
         />
       </div>

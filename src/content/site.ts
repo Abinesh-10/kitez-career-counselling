@@ -21,14 +21,3 @@ export const counsellor = {
   philosophy: "I’m on a mission to help students uncover their true potential and chart a clear path toward their future.",
   linkedinUrl: "https://www.linkedin.com/in/premalatha-narayanakumar/",
 };
-
-export type Testimonial = {
-  quote: string;
-  attribution: string; // only as the person agreed to be named
-  relation: "Parent" | "Student";
-  /** Must be true: written permission is on file (guardian's, for a minor). */
-  permissionOnFile: true;
-};
-
-/** The testimonials section stays hidden while this list is empty. */
-export const testimonials: Testimonial[] = [];

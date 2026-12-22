@@ -6,6 +6,7 @@ import { InView } from "@/components/in-view";
 import { JsonLd } from "@/components/json-ld";
 import { InteractiveScale } from "@/components/interactive-scale";
 import { KiteFlock } from "@/components/kite-flock";
+import { Testimonials } from "@/components/testimonials";
 import { Notice } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
 import { listServices, type Service } from "@/lib/data/counselling";
@@ -229,6 +230,8 @@ export default async function CounsellingPage() {
           </div>
         </div>
       </section>
+
+      <Testimonials limit={3} />
 
       {/* plain questions and answers: easy to read, and what search engines and AI assistants quote */}
       <section id="faq" aria-labelledby="faq-heading" className="scroll-mt-20 border-t border-line bg-sand">

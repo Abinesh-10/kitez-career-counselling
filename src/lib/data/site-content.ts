@@ -93,6 +93,30 @@ export const getContact = cache(async (): Promise<Contact> => {
   }
 });
 
+export type Testimonial = { id: string; quote: string; attribution: string; relation: "Parent" | "Student"; isPublished: boolean };
+
+/**
+ * Feedback the counsellor has added, newest first. Never throws: if the table isn't there yet or
+ * can't be reached, the pages simply show no feedback section.
+ */
+export async function getTestimonials({ limit, includeHidden = false }: { limit?: number; includeHidden?: boolean } = {}): Promise<Testimonial[]> {
+  if (!isAdminDbConfigured()) return [];
+  try {
+    let query = createAdminClient().from("site_testimonials")
+      .select("id, quote, attribution, relation, is_published").order("created_at", { ascending: false });
+    if (!includeHidden) query = query.eq("is_published", true);
+    if (limit) query = query.limit(limit);
+    const { data, error } = await query;
+    if (error || !data) return [];
+    return data.map((row) => ({
+      id: row.id, quote: row.quote, attribution: row.attribution,
+      relation: row.relation as "Parent" | "Student", isPublished: row.is_published,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export type Policy = { title: string; summary: string; sections: LegalSection[]; draft: boolean };
 
 /** What an admin sees when editing: the saved text, or the built-in wording as text. */

@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { saveContact, saveProfile } from "@/app/actions/admin-site";
+import { addTestimonial, deleteTestimonial, setTestimonialVisible } from "@/app/actions/admin-testimonials";
 import { AdminPage } from "@/components/admin-ui";
-import { ActionForm, Field, SubmitButton } from "@/components/form";
+import { ActionForm, Checkbox, Field, SubmitButton } from "@/components/form";
 import { PhotoPicker } from "@/components/photo-picker";
 import { counsellor as builtInCounsellor } from "@/content/site";
-import { getContact, getCounsellor } from "@/lib/data/site-content";
+import { getContact, getCounsellor, getTestimonials } from "@/lib/data/site-content";
 
 export const metadata: Metadata = { title: "Profile and contact" };
 
 export default async function ProfileAndContact() {
-  const [profile, contact] = await Promise.all([getCounsellor(), getContact()]);
+  const [profile, contact, feedback] = await Promise.all([getCounsellor(), getContact(), getTestimonials({ includeHidden: true })]);
   return (
     <AdminPage
       title="Profile and contact"
@@ -51,6 +52,44 @@ export default async function ProfileAndContact() {
           <Field name="hours" label="Working hours" defaultValue={contact.hours} placeholder="Monday to Saturday, 10 am to 6 pm" />
           <Field name="instagramUrl" label="Instagram link" defaultValue={contact.instagramUrl} placeholder="https://www.instagram.com/…" autoComplete="off" />
           <SubmitButton pendingLabel="Saving…">Save contact details</SubmitButton>
+        </ActionForm>
+
+        <h2 className="mb-1 mt-14 text-xl font-bold">Feedback from families</h2>
+        <p className="mb-5 text-sm leading-6 text-muted">
+          Kind words from parents and students, shown on the home and counselling pages. Nothing is shown until you add some.
+          Add only real feedback that you have written permission to publish. For a student under 18, the permission must come from a parent or guardian.
+        </p>
+        {feedback.length > 0 && (
+          <ul className="mb-8 space-y-3">
+            {feedback.map((item) => (
+              <li key={item.id} className="panel p-4">
+                <p className="whitespace-pre-wrap break-words text-sm leading-6">“{item.quote}”</p>
+                <p className="mt-1 text-sm text-muted">{item.attribution} · {item.relation}{!item.isPublished && " · hidden from the website"}</p>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <ActionForm action={setTestimonialVisible} className="contents">
+                    <input type="hidden" name="id" value={item.id} />
+                    <input type="hidden" name="visible" value={item.isPublished ? "false" : "true"} />
+                    <SubmitButton className="btn btn-outline btn-sm">{item.isPublished ? "Hide from website" : "Show on website"}</SubmitButton>
+                  </ActionForm>
+                  <ActionForm action={deleteTestimonial} confirm="Delete this feedback permanently?" className="contents">
+                    <input type="hidden" name="id" value={item.id} />
+                    <SubmitButton className="btn btn-danger btn-sm">Delete</SubmitButton>
+                  </ActionForm>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <ActionForm action={addTestimonial}>
+          <Field name="quote" label="What they said" as="textarea" rows={4} maxLength={600} hint="Their own words. You may shorten it, but don’t change the meaning." required />
+          <Field name="attribution" label="Who it is from" maxLength={80} placeholder="Parent of a Class 12 student, Erode" autoComplete="off"
+            hint="Only as they agreed to be named. A first name and the class is enough. No surnames or schools unless they asked." required />
+          <Field name="relation" label="They are a" as="select" defaultValue="Parent" required>
+            <option value="Parent">Parent</option>
+            <option value="Student">Student</option>
+          </Field>
+          <Checkbox name="permission" label="I have written permission to publish this (from a parent or guardian, if the student is under 18)." />
+          <SubmitButton pendingLabel="Adding…">Add feedback</SubmitButton>
         </ActionForm>
       </div>
     </AdminPage>

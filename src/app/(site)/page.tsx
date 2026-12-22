@@ -4,8 +4,9 @@ import Link from "next/link";
 import { CounsellorPhoto, CounsellorSection } from "@/components/counsellor";
 import { FlightStory } from "@/components/flight-story";
 import { JsonLd } from "@/components/json-ld";
+import { Testimonials } from "@/components/testimonials";
 import { brand } from "@/lib/brand";
-import { getContact } from "@/lib/data/site-content";
+import { getContact, getCounsellor } from "@/lib/data/site-content";
 import { publicEnv } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -37,7 +38,7 @@ const WORK = [
 ];
 
 export default async function HomePage() {
-  const { email, phone, address, instagramUrl } = await getContact();
+  const [{ email, phone, address, instagramUrl }, counsellor] = await Promise.all([getContact(), getCounsellor()]);
   const site = publicEnv.siteUrl;
   // only details Premalatha has confirmed: the town and state, plus whatever she has saved in Profile and contact
   const business = {
@@ -49,7 +50,7 @@ export default async function HomePage() {
     image: `${site}/opengraph-image`,
     description:
       "Online career counselling, aptitude assessment and admission guidance for Class 8–12 students and parents across Tamil Nadu.",
-    founder: { "@type": "Person", name: "Premalatha", jobTitle: "Certified Career Analyst" },
+    founder: { "@type": "Person", name: counsellor.name, jobTitle: counsellor.role },
     address: {
       "@type": "PostalAddress",
       ...(address ? { streetAddress: address } : {}),
@@ -81,6 +82,12 @@ export default async function HomePage() {
               <Link href="/counselling" className="btn btn-primary px-7">Book counselling</Link>
               <Link href="/contact#enquiry" className="btn border-2 border-brand px-7 text-brand hover:bg-surface">Send an enquiry</Link>
             </div>
+            {/* who is behind it, in the first screen: her name and qualifications as she saved them */}
+            <p className="rise mt-6 max-w-xl text-sm leading-6 text-ink/75" style={{ "--d": "0.5s" } as React.CSSProperties}>
+              <span className="font-semibold text-brand">{counsellor.name}</span>
+              {counsellor.qualificationList.length > 0 && `, ${counsellor.qualificationList.join(", ")}`}
+              {" · "}Online across Tamil Nadu · Erode
+            </p>
           </div>
           <div className="hero-photo"><CounsellorPhoto priority /></div>
         </div>
@@ -92,6 +99,8 @@ export default async function HomePage() {
       </section>
 
       <CounsellorSection enquiryHref="/contact#enquiry" showPhoto={false} />
+
+      <Testimonials limit={6} />
 
       <section aria-labelledby="who-heading" className="container-page py-16 sm:py-24">
         <h2 id="who-heading" className="max-w-3xl text-3xl font-extrabold">Career counselling for students across Tamil Nadu</h2>
