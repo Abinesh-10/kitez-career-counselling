@@ -6,9 +6,10 @@ import { after } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { intField, rupeesField } from "@/lib/admin-input";
+import { isEmailConfigured } from "@/lib/email";
 import { istLocalToIso } from "@/lib/format";
 import { busyTimes, syncSlots } from "@/lib/google-calendar";
-import { notifySessionCancelled, notifySessionMoved } from "@/lib/notify";
+import { notifyJoiningDetails, notifySessionCancelled, notifySessionMoved } from "@/lib/notify";
 import { parseForm, uuidField, type ActionState } from "@/lib/forms";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -218,12 +219,21 @@ export async function saveBookingDetails(_: ActionState, form: FormData): Promis
   const booking = await db.from("counselling_bookings").select("status").eq("id", data.bookingId).maybeSingle();
   if (!booking.data) return fail("Booking not found.", values);
   if (booking.data.status !== "confirmed") return fail("Joining details can only be added once the booking is paid and confirmed.", values);
+  const before = await db.from("counselling_booking_details").select("meeting_details").eq("booking_id", data.bookingId).maybeSingle();
   const { error } = await db.from("counselling_booking_details").upsert(
     { booking_id: data.bookingId, meeting_details: data.meetingDetails, updated_at: new Date().toISOString() },
     { onConflict: "booking_id" },
   );
   if (error) return fail("The joining details couldn’t be saved. Please try again.", values);
-  return { ...done(data.meetingDetails ? "Joining details saved. The student can see them now." : "Joining details cleared. The student sees the common details again."), values };
+  // email only when there is something new to say, so saving the same text again doesn't send it twice
+  const changed = data.meetingDetails !== (before.data?.meeting_details ?? "").trim();
+  if (data.meetingDetails && changed) after(() => notifyJoiningDetails(data.bookingId, data.meetingDetails));
+  return {
+    ...done(!data.meetingDetails
+      ? "Joining details cleared. The student sees the common details again."
+      : changed ? "Joining details saved. The student can see them now" + (isEmailConfigured() ? ", and an email is on its way to them." : ". Email isn’t set up yet, so no email was sent.") : "Joining details saved. The student can see them now."),
+    values,
+  };
 }
 
 export async function cancelBooking(_: ActionState, form: FormData): Promise<ActionState> {

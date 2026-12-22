@@ -99,6 +99,26 @@ export const notifyBookingConfirmed = (column: "razorpay_order_id" | "razorpay_p
     ]);
   });
 
+/** The counsellor wrote or changed one paid student's joining details: send them to that student only. */
+export const notifyJoiningDetails = (bookingId: string, meetingDetails: string) =>
+  safely("joining details", async () => {
+    const b = await loadBooking(bookingId);
+    if (!b?.student?.email) return;
+    const when = formatDateTime(b.slot.starts_at);
+    await sendEmail({
+      to: b.student.email,
+      subject: `How to join your Kitez session: ${when}`,
+      heading: "How to join your session",
+      lines: [
+        `Hello ${b.student.full_name || "there"},`,
+        `Here is how to join your ${sessionName(b.slot.service.title)} with Premalatha Ma’am on ${when}:`,
+        ...meetingDetails.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+        "The same details are always in your dashboard, under My counselling bookings.",
+      ],
+      button: { label: "View my booking", href: `${site()}/dashboard/bookings` },
+    });
+  });
+
 /** After a session moves. Kitez moving it tells the student; a student moving it tells the counsellor. */
 export const notifySessionMoved = (bookingId: string, previousStart: string | null, by: "kites" | "student") =>
   safely("session moved", async () => {
