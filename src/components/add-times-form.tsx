@@ -108,8 +108,8 @@ export function AddTimesForm({ serviceId, minutes, today, tomorrow }: {
         </fieldset>
 
         <fieldset className="space-y-3">
-          <legend className="text-base font-extrabold"><span className="text-lagoon">3.</span> Joining details <span className="font-normal text-muted">(optional)</span></legend>
-          <Field name="meetingDetails" label="Shown only to students with a confirmed booking" as="textarea" maxLength={2000} />
+          <legend className="text-base font-extrabold"><span className="text-lagoon">3.</span> Different joining details <span className="font-normal text-muted">(optional)</span></legend>
+          <Field name="meetingDetails" label="Only if these times need a different link or venue" as="textarea" maxLength={2000} hint="Leave empty to use the service’s joining details." />
         </fieldset>
 
         <div className="space-y-4 border-t border-line pt-5">

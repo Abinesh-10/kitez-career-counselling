@@ -3,7 +3,7 @@ import { ActionForm, Checkbox, Field, SubmitButton } from "@/components/form";
 
 type Values = {
   id: string; type: "individual" | "group"; category: "counselling" | "assessment"; title: string; description: string;
-  pricePaise: number; durationMinutes: number; capacity: number; isActive: boolean;
+  pricePaise: number; durationMinutes: number; capacity: number; isActive: boolean; meetingDetails: string;
 };
 
 /** Edits `service`, or creates one of `newType`. Only the fields that type needs are shown. */
@@ -30,6 +30,11 @@ export function ServiceForm({ service, newType = "individual" }: { service?: Val
           hint={service ? "Used for new dates." : "From 2 to 1000."}
         />
       )}
+      <Field
+        name="meetingDetails" label="Joining or venue details" as="textarea" rows={5} maxLength={2000}
+        defaultValue={service?.meetingDetails}
+        hint="Write the Zoom or Google Meet link, or the address, once. Every student with a confirmed booking sees it under My counselling bookings on the website. Nobody else can see it."
+      />
       <Checkbox name="isActive" label="Open for booking on the website" defaultChecked={service?.isActive ?? true} />
       <SubmitButton pendingLabel="Saving…">{service ? "Save service" : "Create service"}</SubmitButton>
     </ActionForm>

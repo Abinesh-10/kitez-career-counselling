@@ -67,7 +67,7 @@ function SlotPanel({ slot, closeHref }: { slot: SlotRow; closeHref: string }) {
             {slot.capacity > 1
               ? <Field name="capacity" label="Seats" inputMode="numeric" defaultValue={slot.capacity} />
               : <input type="hidden" name="capacity" value={1} />}
-            <Field name="meetingDetails" label="Joining or venue details" as="textarea" maxLength={2000} defaultValue={slot.meeting_details} hint="Shown only to students with a confirmed booking." />
+            <Field name="meetingDetails" label="Different joining details for this time only (optional)" as="textarea" maxLength={2000} defaultValue={slot.meeting_details} hint="Leave empty to use the service’s joining details, which every time shares." />
             <SubmitButton className="btn btn-primary btn-sm" pendingLabel="Saving…">Save</SubmitButton>
           </ActionForm>
           <ActionForm

@@ -114,6 +114,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/0013_time_requests.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0014_hold_and_booking_fixes.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0015_site_content.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0017_service_joining_details.sql", "utf8"));
 }, 60_000);
 
 describe("accounts", () => {
@@ -1311,6 +1312,106 @@ describe("content the counsellor edits", () => {
           await expect(db.query(`select * from public.${table}`), `${role} ${table}`).rejects.toThrow("permission denied");
           await expect(db.exec(`delete from public.${table}`), `${role} delete ${table}`).rejects.toThrow("permission denied");
         }
+      } finally {
+        await db.exec("reset role");
+      }
+    }
+  });
+});
+
+describe("joining details", () => {
+  let counter = 0;
+  async function setup(timeDetails: string, serviceDetails?: string) {
+    const service = (await one<{ id: string }>(
+      `insert into public.counselling_services (type, title, price_paise, duration_minutes, default_capacity)
+       values ('individual', 'Joining', 50000, 45, 1) returning id`,
+    )).id;
+    const hours = 500 + ++counter * 3;
+    const slot = (await one<{ id: string }>(
+      `insert into public.counselling_slots (service_id, starts_at, ends_at, capacity, meeting_details)
+       values ($1, now() + make_interval(hours => $2::int), now() + make_interval(hours => $2::int, mins => 45), 1, $3) returning id`,
+      [service, hours, timeDetails],
+    )).id;
+    if (serviceDetails !== undefined) {
+      await db.query("insert into public.counselling_service_details (service_id, meeting_details) values ($1, $2)", [service, serviceDetails]);
+    }
+    return { service, slot };
+  }
+  async function book(user: string, slot: string, confirm = true) {
+    const held = await rpc("hold_booking($1, $2, '')", [user, slot]);
+    if (confirm) {
+      const order = `order_${randomUUID()}`;
+      await db.query(
+        `insert into public.payments (user_id, kind, booking_id, description, amount_paise, razorpay_order_id)
+         values ($1, 'counselling', $2, 'Session', 50000, $3)`,
+        [user, held.booking_id, order],
+      );
+      await pay(order, 50000);
+    }
+    return held.booking_id as string;
+  }
+  /** What the student's own bookings page is given, read as that student. */
+  async function seenBy(user: string) {
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [user]);
+    await db.exec("set role authenticated");
+    try {
+      const rows = await db.query<{ booking_id: string; meeting_details: string }>("select * from public.my_meeting_details()");
+      return new Map(rows.rows.map((r) => [r.booking_id, r.meeting_details]));
+    } finally {
+      await db.exec("reset role");
+    }
+  }
+
+  it("shows the service's details when the time has none of its own", async () => {
+    const { slot } = await setup("", "Zoom: https://zoom.example/j/123");
+    const user = await newStudent();
+    const booking = await book(user, slot);
+    expect((await seenBy(user)).get(booking)).toBe("Zoom: https://zoom.example/j/123");
+  });
+
+  it("lets a time's own details win, and ignores a time whose details are only spaces", async () => {
+    const own = await setup("Room 4", "Zoom: https://zoom.example/j/123");
+    const blank = await setup("   ", "Zoom: https://zoom.example/j/123");
+    const user = await newStudent();
+    const a = await book(user, own.slot);
+    const b = await book(user, blank.slot);
+    const seen = await seenBy(user);
+    expect(seen.get(a)).toBe("Room 4");
+    expect(seen.get(b)).toBe("Zoom: https://zoom.example/j/123");
+  });
+
+  it("gives an empty string, not an error, when nothing is set anywhere", async () => {
+    const { slot } = await setup("");
+    const user = await newStudent();
+    const booking = await book(user, slot);
+    expect((await seenBy(user)).get(booking)).toBe("");
+  });
+
+  it("shows nothing before payment, and nothing of someone else's booking", async () => {
+    const { slot } = await setup("", "Zoom: https://zoom.example/j/123");
+    const user = await newStudent();
+    const stranger = await newStudent();
+    const booking = await book(user, slot, false);
+    expect((await seenBy(user)).has(booking)).toBe(false);
+    await pay(await (async () => {
+      const order = `order_${randomUUID()}`;
+      await db.query(
+        `insert into public.payments (user_id, kind, booking_id, description, amount_paise, razorpay_order_id)
+         values ($1, 'counselling', $2, 'Session', 50000, $3)`,
+        [user, booking, order],
+      );
+      return order;
+    })(), 50000);
+    expect((await seenBy(user)).has(booking)).toBe(true);
+    expect((await seenBy(stranger)).has(booking)).toBe(false);
+  });
+
+  it("cannot be read from the website, only through the student's own function", async () => {
+    await setup("", "Zoom: https://zoom.example/j/secret");
+    for (const role of ["anon", "authenticated"]) {
+      await db.exec(`set role ${role}`);
+      try {
+        await expect(db.query("select * from public.counselling_service_details")).rejects.toThrow();
       } finally {
         await db.exec("reset role");
       }

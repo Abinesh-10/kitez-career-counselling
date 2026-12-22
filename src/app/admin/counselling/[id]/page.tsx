@@ -33,6 +33,9 @@ export default async function AdminService({ params, searchParams }: {
   if (error) throw new Error("Could not load the service.");
   if (!service) notFound();
   const group = service.type === "group";
+  const detailsResult = await db.from("counselling_service_details").select("meeting_details").eq("service_id", id).maybeSingle();
+  if (detailsResult.error) throw new Error("Could not load the joining details.");
+  const joiningDetails = detailsResult.data?.meeting_details ?? "";
 
   let slots: SlotRow[] = [];
   if (view === "timings") {
@@ -72,6 +75,23 @@ export default async function AdminService({ params, searchParams }: {
       </nav>
 
       <div className="max-w-4xl">
+        {view === "timings" && (
+          <div className={`mb-5 rounded-sm border px-4 py-3 text-sm ${joiningDetails ? "border-lagoon/30 bg-wash" : "border-warn/40 bg-warn-wash"}`}>
+            {joiningDetails ? (
+              <>
+                <p className="font-bold">Joining details students see</p>
+                <p className="mt-1 whitespace-pre-wrap break-words">{joiningDetails}</p>
+                <Link href={`${base}?view=details`} className="text-link mt-1 inline-block py-1">Change</Link>
+              </>
+            ) : (
+              <>
+                <p className="font-bold">Students can’t see how to join yet</p>
+                <p className="mt-1">Add the Zoom or Google Meet link (or the venue) once, and every student who books this service sees it.</p>
+                <Link href={`${base}?view=details`} className="btn btn-primary btn-sm mt-3">Add joining details</Link>
+              </>
+            )}
+          </div>
+        )}
         {view === "timings" && <SlotBoard serviceId={service.id} slots={slots} day={query.day} time={query.time} />}
 
         {view === "add" && (
@@ -93,7 +113,7 @@ export default async function AdminService({ params, searchParams }: {
                 <input type="hidden" name="serviceId" value={service.id} />
                 <Field name="startsAt" label="Date and start time (IST)" type="datetime-local" required />
                 {group && <Field name="capacity" label="Seats" inputMode="numeric" defaultValue={service.default_capacity} />}
-                <Field name="meetingDetails" label="Joining or venue details (optional)" as="textarea" maxLength={2000} hint="Shown only to students with a confirmed booking. No meeting links are created automatically." />
+                <Field name="meetingDetails" label="Different joining details for this time only (optional)" as="textarea" maxLength={2000} hint="Leave empty to use the service’s joining details. No meeting links are created automatically." />
                 <SubmitButton className={group ? "btn btn-primary" : "btn btn-outline"} pendingLabel="Adding…">{group ? "Add date" : "Add this time"}</SubmitButton>
               </ActionForm>
               <p className="mt-5 border-t border-line pt-4 text-sm"><Link href={base} className="text-link">See the timings</Link></p>
@@ -107,7 +127,7 @@ export default async function AdminService({ params, searchParams }: {
               service={{
                 id: service.id, type: service.type, category: service.category, title: service.title, description: service.description,
                 pricePaise: service.price_paise, durationMinutes: service.duration_minutes,
-                capacity: service.default_capacity, isActive: service.is_active,
+                capacity: service.default_capacity, isActive: service.is_active, meetingDetails: joiningDetails,
               }}
             />
           </div>

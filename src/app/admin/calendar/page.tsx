@@ -45,15 +45,18 @@ export default async function AdminCalendar({ searchParams }: { searchParams: Pr
 
   const db = await adminDb();
   const nowIso = new Date().toISOString();
-  const [slotResult, offResult, busy, closures] = await Promise.all([
+  const [slotResult, offResult, busy, closures, detailsResult] = await Promise.all([
     allRows<unknown>((first, last) => db.from("counselling_slots")
       .select("id, service_id, starts_at, ends_at, status, capacity, meeting_details, service:counselling_services(title, type), bookings:counselling_bookings(id, status, hold_expires_at, student_note, student:profiles(id, full_name, email, phone), notes:counsellor_notes(id, body, booking_id, created_at, updated_at))")
       .gte("starts_at", from).lt("starts_at", to).order("starts_at").order("id").range(first, last)),
     db.from("closed_days").select("day, note").gte("day", `${month}-01`).lt("day", `${shiftMonth(month, 1)}-01`),
     busyTimes(dayStart(selected).toISOString(), dayStart(addDays(selected, 1)).toISOString()),
     getClosures(db),
+    db.from("counselling_service_details").select("service_id, meeting_details"),
   ]);
   const slots = must(slotResult) as unknown as Slot[];
+  // what a student sees: the time's own details, or else its service's
+  const serviceDetails = new Map(must(detailsResult).map((row) => [row.service_id as string, row.meeting_details as string]));
   const off = new Map(must(offResult).map((row) => [row.day as string, row.note as string]));
   const leave = closures.offDays.slice(0, 100);
   const periods = closures.hours;
@@ -325,7 +328,7 @@ export default async function AdminCalendar({ searchParams }: { searchParams: Pr
                         ))}
                       </ul>
                     )}
-                    {slot.meeting_details && <p className="mt-3 whitespace-pre-wrap break-words text-sm"><span className="font-semibold">Joining details:</span> {slot.meeting_details}</p>}
+                    {(slot.meeting_details || serviceDetails.get(slot.service_id)) && <p className="mt-3 whitespace-pre-wrap break-words text-sm"><span className="font-semibold">Joining details:</span> {slot.meeting_details || serviceDetails.get(slot.service_id)}</p>}
                     {slot.status === "open" && slot.starts_at > nowIso && live.filter((bk) => bk.status === "confirmed").map((bk) => (
                       <details key={bk.id} className="mt-3 border-t border-line pt-2">
                         <summary className="text-link py-1 text-sm">

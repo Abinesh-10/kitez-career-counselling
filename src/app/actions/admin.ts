@@ -68,7 +68,17 @@ const serviceSchema = z.object({
   duration: intField(10, 480),
   capacity: z.string().optional(),
   isActive: z.string().optional(),
+  meetingDetails: z.string().trim().max(2000, "Use at most 2000 characters."),
 });
+
+/** The joining details every confirmed booking of a service shows. Returns an error message, or null. */
+async function saveServiceDetails(db: ReturnType<typeof createAdminClient>, serviceId: string, meetingDetails: string) {
+  const { error } = await db.from("counselling_service_details").upsert(
+    { service_id: serviceId, meeting_details: meetingDetails, updated_at: new Date().toISOString() },
+    { onConflict: "service_id" },
+  );
+  return error ? "The service was saved, but its joining details couldn’t be. Please try again." : null;
+}
 
 export async function saveService(_: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
@@ -93,13 +103,17 @@ export async function saveService(_: ActionState, form: FormData): Promise<Actio
   if (data.id) {
     if (!uuidField.safeParse(data.id).success) return fail("Invalid service.");
     // the session type is fixed once created, because existing slots depend on it
-    const { error } = await db.from("counselling_services").update(fields).eq("id", data.id).eq("type", data.type);
-    return error ? fail("The service couldn’t be saved.", values) : { ...done("Service saved."), values };
+    const { data: updated, error } = await db.from("counselling_services").update(fields)
+      .eq("id", data.id).eq("type", data.type).select("id");
+    if (error || !updated.length) return fail("The service couldn’t be saved.", values);
+    const details = await saveServiceDetails(db, data.id, data.meetingDetails);
+    return details ? fail(details, values) : { ...done("Service saved."), values };
   }
 
   const { data: created, error } = await db
     .from("counselling_services").insert({ ...fields, type: data.type }).select("id").single();
   if (error) return fail("The service couldn’t be created.", values);
+  if (data.meetingDetails) await saveServiceDetails(db, created.id, data.meetingDetails);
   redirect(`/admin/counselling/${created.id}`);
 }
 
