@@ -1,12 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { parseForm, uuidField, type ActionState } from "@/lib/forms";
-import { syncPaymentSlot } from "@/lib/google-calendar";
-import { notifyBookingConfirmed } from "@/lib/notify";
+import { reviewUpi } from "@/lib/review";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isUpiId } from "@/lib/upi";
 
@@ -18,12 +16,6 @@ const done = (message: string): ActionState => {
 };
 const fail = (message: string, values?: Record<string, string>): ActionState => ({ ok: false, message, values });
 
-const MESSAGES: Record<string, string> = {
-  already_reviewed: "Someone has already dealt with this claim.",
-  not_found: "That claim no longer exists.",
-  unknown_order: "That payment no longer exists.",
-};
-
 export async function reviewUpiClaim(_: ActionState, form: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
   const parsed = z.object({
@@ -31,23 +23,8 @@ export async function reviewUpiClaim(_: ActionState, form: FormData): Promise<Ac
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail("Invalid request.");
   const { claimId, intent, reason } = parsed.data;
-  if (intent === "reject" && !reason) return fail("Say why you are rejecting it. The student will see this.");
-
-  const { data, error } = await createAdminClient().rpc("review_upi_claim", {
-    p_claim_id: claimId, p_admin: admin.id, p_approve: intent === "approve", p_reason: reason,
-  });
-  if (error) return fail("The claim couldn’t be updated. Try again.");
-
-  if (data.result === "fulfilled" || data.result === "needs_refund") {
-    const orderId = data.order_id as string;
-    after(() => syncPaymentSlot("razorpay_order_id", orderId));
-    after(() => notifyBookingConfirmed("razorpay_order_id", orderId));
-    return done(data.result === "fulfilled"
-      ? "Approved. The student now has access."
-      : "Approved, but the item is no longer available (the seat was taken or they already own it). Refund the student by UPI and let them know.");
-  }
-  if (data.result === "rejected") return done("Rejected. The student can send the right details again.");
-  return fail(MESSAGES[data.result] ?? "The claim couldn’t be updated.");
+  const outcome = await reviewUpi(admin.id, claimId, intent === "approve", reason);
+  return outcome.ok ? done(outcome.message) : fail(outcome.message);
 }
 
 export async function saveUpiSettings(_: ActionState, form: FormData): Promise<ActionState> {
