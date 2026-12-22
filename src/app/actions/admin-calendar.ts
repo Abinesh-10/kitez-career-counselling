@@ -5,17 +5,16 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { addDays, dayRange, dayStart, isDay, istDay } from "@/lib/calendar-core";
+import { isDay, istDay } from "@/lib/calendar-core";
 import { istLocalToIso } from "@/lib/format";
 import { parseForm, type ActionState } from "@/lib/forms";
 import { syncOffDays, syncPeriods, syncSlots, syncWeekly } from "@/lib/google-calendar";
 import { isGoogleCalendarConfigured } from "@/lib/env.server";
 import { notifySessionCancelled, notifySessionMoved } from "@/lib/notify";
+import { markOffDays, reopenOffDay } from "@/lib/calendar-ops";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Server Actions are public HTTP endpoints: every export starts with requireAdmin().
-
-const MAX_DAYS = 92;
 
 const offSchema = z.object({
   from: z.string().refine(isDay, "Choose a date."),
@@ -27,48 +26,18 @@ export async function markDaysOff(_: ActionState, form: FormData): Promise<Actio
   await requireAdmin();
   const { data, values, failure } = parseForm(offSchema, form);
   if (failure) return failure;
-  const to = data.to || data.from;
-  const invalid = (field: string, message: string): ActionState =>
-    ({ ok: false, message: "Please check the highlighted fields.", errors: { [field]: message }, values });
-
-  if (data.from < istDay(new Date())) return invalid("from", "Choose today or a later date.");
-  const days = dayRange(data.from, to, MAX_DAYS);
-  if (!days) return invalid("to", `The last day must not be before the first, and at most ${MAX_DAYS} days.`);
-
-  const db = createAdminClient();
-  const { error } = await db.from("closed_days").upsert(days.map((day) => ({ day, note: data.note })));
-  if (error) return { ok: false, message: "The days couldn’t be marked off.", values };
+  const result = await markOffDays(data.from, data.to, data.note);
+  if (result.invalid) return { ok: false, message: "Please check the highlighted fields.", errors: { [result.invalid]: result.message }, values };
+  if (!result.ok) return { ok: false, message: result.message, values };
   revalidatePath("/", "layout");
-  after(() => syncOffDays(days));
-
-  // existing appointments are never cancelled automatically: report them instead
-  const affected = await db
-    .from("counselling_bookings")
-    .select("id, slot:counselling_slots!inner(starts_at, status)", { count: "exact", head: true })
-    .eq("status", "confirmed").eq("slot.status", "open")
-    .gte("slot.starts_at", dayStart(data.from).toISOString())
-    .lt("slot.starts_at", dayStart(addDays(to, 1)).toISOString());
-
-  const done = `${days.length === 1 ? "Day" : `${days.length} days`} marked off. No new bookings can be made.`;
-  if (affected.error) return { ok: true, message: `${done} Check the calendar for existing appointments.` };
-  if (affected.count) {
-    return {
-      ok: true,
-      message: `${done} ${affected.count} confirmed ${affected.count === 1 ? "booking is" : "bookings are"} still on ${days.length === 1 ? "this day" : "these days"}: reschedule or cancel in Bookings, and tell the students.`,
-    };
-  }
-  return { ok: true, message: done };
+  return { ok: true, message: result.message };
 }
 
 export async function reopenDay(_: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
-  const day = String(form.get("day") ?? "");
-  if (!isDay(day)) return { ok: false, message: "Invalid date." };
-  const { error } = await createAdminClient().from("closed_days").delete().eq("day", day);
-  if (error) return { ok: false, message: "The day couldn’t be reopened." };
-  revalidatePath("/", "layout");
-  after(() => syncOffDays([day]));
-  return { ok: true, message: "Day reopened. Open slots on it can be booked again." };
+  const result = await reopenOffDay(String(form.get("day") ?? ""));
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }
 
 const periodSchema = z.object({

@@ -1,4 +1,4 @@
-import { addDays, dayStart, istDay } from "@/lib/calendar-core";
+import { addDays, dayStart, isMonth, istDay, shiftMonth } from "@/lib/calendar-core";
 import { appJson, appRoute } from "@/lib/app-api";
 
 export const dynamic = "force-dynamic";
@@ -15,14 +15,16 @@ type Row = {
  * first. `details` is what the student sees: their own joining details, else the time's, else
  * the service's common details.
  */
-export const GET = appRoute({}, async ({ db }) => {
-  const from = dayStart(istDay(new Date())).toISOString();
-  const to = dayStart(addDays(istDay(new Date()), 60)).toISOString();
+export const GET = appRoute({}, async ({ db, request }) => {
+  // ?month=2026-12 gives that whole calendar month instead (for the calendar screen)
+  const month = new URL(request.url).searchParams.get("month");
+  const from = month && isMonth(month) ? dayStart(`${month}-01`).toISOString() : dayStart(istDay(new Date())).toISOString();
+  const to = month && isMonth(month) ? dayStart(`${shiftMonth(month, 1)}-01`).toISOString() : dayStart(addDays(istDay(new Date()), 60)).toISOString();
 
   const { data, error } = await db.from("counselling_bookings")
     .select("id, slot_id, student:profiles(full_name, email, phone), slot:counselling_slots!inner(starts_at, ends_at, service_id, service:counselling_services(title))")
     .eq("status", "confirmed").gte("slot.starts_at", from).lt("slot.starts_at", to)
-    .limit(300);
+    .limit(500);
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as Row[];
 
