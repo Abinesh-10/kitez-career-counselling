@@ -9,7 +9,7 @@ const lato = Lato({ subsets: ["latin"], weight: ["400", "700"], variable: "--fon
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 
 const description =
-  "Career guidance, aptitude analysis, course exploration and admission support for students and parents.";
+  "Online career counselling, aptitude assessment and admission guidance for Class 8–12 students and parents across Tamil Nadu.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(publicEnv.siteUrl),

@@ -14,8 +14,8 @@ import { isAdminDbConfigured, isRazorpayConfigured } from "@/lib/env.server";
 import { formatPrice } from "@/lib/format";
 
 export const metadata: Metadata = {
-  title: "Career counselling and admission guidance",
-  description: "One-to-one and group career counselling, admission guidance, and aptitude assessment with Kitez.",
+  title: "Online career counselling in Tamil Nadu",
+  description: "Book one-to-one or group career counselling, aptitude assessment and admission guidance online with Kitez, Erode. For Class 8–12 students across Tamil Nadu.",
   alternates: { canonical: "/counselling" },
 };
 

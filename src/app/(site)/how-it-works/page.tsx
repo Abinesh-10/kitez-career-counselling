@@ -3,7 +3,11 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/auth";
 
-export const metadata: Metadata = { title: "How viewing works", alternates: { canonical: "/how-it-works" } };
+export const metadata: Metadata = {
+  title: "How viewing works",
+  description: "How Kitez career videos work: two complete viewings per video, no expiry date, and how payments are handled.",
+  alternates: { canonical: "/how-it-works" },
+};
 
 const RULES = [
   ["What you get", "Each video you buy includes two complete viewings. Your access has no expiry date."],

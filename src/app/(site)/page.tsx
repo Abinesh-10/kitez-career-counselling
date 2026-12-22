@@ -3,12 +3,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CounsellorPhoto, CounsellorSection } from "@/components/counsellor";
 import { FlightStory } from "@/components/flight-story";
+import { JsonLd } from "@/components/json-ld";
 import { brand } from "@/lib/brand";
+import { getContact } from "@/lib/data/site-content";
+import { publicEnv } from "@/lib/env";
 
 export const metadata: Metadata = {
-  description: "Kitez Career Counselling, founded by Premalatha, helps students make informed career choices.",
+  title: { absolute: "Career Counselling in Erode, Tamil Nadu · Kitez" },
+  description:
+    "Online career counselling for Class 8–12 students across Tamil Nadu, from Erode. One-to-one sessions, aptitude assessment and course guidance with Premalatha.",
   alternates: { canonical: "/" },
 };
+
+/** Who Kitez helps, in the words a student or parent would search with. */
+const WHO = [
+  ["Class 8 to 10", "Understand your strengths and interests early, and what choosing a group or stream after Class 10 really involves."],
+  ["Class 11 and 12", "Explore courses, colleges and entrance examinations, and plan admissions together with your family."],
+  ["Design careers", "Choose a design field, prepare a portfolio and understand the entrance tests."],
+  ["Aptitude assessment", "A career aptitude and psychometric assessment, to start a better-informed conversation."],
+];
 
 const JOURNEY = [
   { title: "Discover", focus: "Start with the student", detail: "Strengths, interests, and what matters to them and their family." },
@@ -23,9 +36,40 @@ const WORK = [
   ["Student Workbooks", "Free worksheets and checklists to think things through at home.", "/resources"],
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { email, phone, address, instagramUrl } = await getContact();
+  const site = publicEnv.siteUrl;
+  // only details Premalatha has confirmed: the town and state, plus whatever she has saved in Profile and contact
+  const business = {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    "@id": `${site}/#business`,
+    name: brand.fullName,
+    url: site,
+    image: `${site}/opengraph-image`,
+    description:
+      "Online career counselling, aptitude assessment and admission guidance for Class 8–12 students and parents across Tamil Nadu.",
+    founder: { "@type": "Person", name: "Premalatha", jobTitle: "Certified Career Analyst" },
+    address: {
+      "@type": "PostalAddress",
+      ...(address ? { streetAddress: address } : {}),
+      addressLocality: "Erode",
+      addressRegion: "Tamil Nadu",
+      addressCountry: "IN",
+    },
+    areaServed: { "@type": "State", name: "Tamil Nadu" },
+    ...(phone ? { telephone: phone } : {}),
+    ...(email ? { email } : {}),
+    ...(instagramUrl ? { sameAs: [instagramUrl] } : {}),
+    makesOffer: ["Career counselling", "Group career counselling", "Career aptitude assessment", "Admission guidance"].map((name) => ({
+      "@type": "Offer",
+      itemOffered: { "@type": "Service", name },
+    })),
+  };
+
   return (
     <>
+      <JsonLd data={business} />
       <section className="overflow-hidden bg-sand">
         <div className="container-page grid items-center gap-20 py-14 sm:py-20 lg:grid-cols-[1.45fr_1fr]">
           <div>
@@ -48,6 +92,21 @@ export default function HomePage() {
       </section>
 
       <CounsellorSection enquiryHref="/contact#enquiry" showPhoto={false} />
+
+      <section aria-labelledby="who-heading" className="container-page py-16 sm:py-24">
+        <h2 id="who-heading" className="max-w-3xl text-3xl font-extrabold">Career counselling for students across Tamil Nadu</h2>
+        <p className="mt-4 max-w-2xl leading-8 text-ink/85">
+          Kitez is based in Erode and works online, so students and parents anywhere in Tamil Nadu can book a session from home.
+        </p>
+        <dl className="mt-10 max-w-4xl border-t-2 border-brand">
+          {WHO.map(([term, detail]) => (
+            <div key={term} className="grid gap-2 border-b border-brand/20 py-6 sm:grid-cols-[14rem_1fr] sm:gap-8">
+              <dt className="font-display text-lg font-extrabold text-brand">{term}</dt>
+              <dd className="leading-7 text-muted">{detail}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       <section aria-labelledby="work-heading" className="container-page py-16 sm:py-24">
         <h2 id="work-heading" className="text-3xl font-extrabold">What We Do</h2>

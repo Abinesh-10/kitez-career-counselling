@@ -7,8 +7,8 @@ import { getViewer } from "@/lib/auth";
 import { listCategories } from "@/lib/data/categories";
 
 export const metadata: Metadata = {
-  title: "Explore careers: PCM, PCB and Designing",
-  description: "Career exploration for PCM (Physics, Chemistry, Mathematics), PCB (Physics, Chemistry, Biology) and design students.",
+  title: "Careers after Class 12: PCM, PCB, Design",
+  description: "Career options beyond engineering and MBBS for PCM and PCB students, and a guide to design careers. Explore with Kitez, Erode.",
   alternates: { canonical: "/explore-careers" },
 };
 

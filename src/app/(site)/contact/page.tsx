@@ -7,8 +7,8 @@ import { whatsappLink } from "@/lib/brand";
 import { getContact } from "@/lib/data/site-content";
 
 export const metadata: Metadata = {
-  title: "Contact us",
-  description: "Send a counselling enquiry to Kitez Career Counselling.",
+  title: "Contact a career counsellor in Erode",
+  description: "Send an enquiry to Kitez Career Counselling in Erode. Online counselling for students and parents across Tamil Nadu.",
   alternates: { canonical: "/contact" },
 };
 
