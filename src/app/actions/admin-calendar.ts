@@ -10,8 +10,8 @@ import { istLocalToIso } from "@/lib/format";
 import { parseForm, type ActionState } from "@/lib/forms";
 import { syncOffDays, syncPeriods, syncSlots, syncWeekly } from "@/lib/google-calendar";
 import { isGoogleCalendarConfigured } from "@/lib/env.server";
-import { notifySessionCancelled, notifySessionMoved } from "@/lib/notify";
 import { markOffDays, reopenOffDay } from "@/lib/calendar-ops";
+import { cancelSession, moveBooking } from "@/lib/session-ops";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Server Actions are public HTTP endpoints: every export starts with requireAdmin().
@@ -95,35 +95,16 @@ export async function reopenPeriod(_: ActionState, form: FormData): Promise<Acti
   return { ok: true, message: "Hours reopened. Open slots in them can be booked again." };
 }
 
-const MOVE_ERRORS: Record<string, string> = {
-  unavailable: "That time is no longer free. Choose another.",
-  not_confirmed: "This session can’t be moved any more. Refresh the page.",
-  different_service: "Choose a time for the same service.",
-  already_booked: "The student already has a session at that time.",
-  full: "That time is full. Choose another.",
-};
-
 /** Moves a booked session to another open time, then shows the counsellor how to tell the student. */
 export async function moveSession(_: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
   const parsed = z.object({ bookingId: z.string().uuid(), slotId: z.string().uuid() }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { ok: false, message: "Choose a new day and time." };
-  const db = createAdminClient();
-  const before = await db.from("counselling_bookings").select("slot_id, slot:counselling_slots(starts_at)").eq("id", parsed.data.bookingId).maybeSingle();
-  if (!before.data) return { ok: false, message: "Booking not found." };
-  const previousStart = (before.data.slot as unknown as { starts_at: string } | null)?.starts_at ?? null;
-
-  const { data, error } = await db.rpc("reschedule_booking", { p_booking_id: parsed.data.bookingId, p_new_slot_id: parsed.data.slotId });
-  if (error) return { ok: false, message: "The session couldn’t be moved. Please try again." };
-  if (data.result !== "ok") return { ok: false, message: MOVE_ERRORS[data.result] ?? "The session couldn’t be moved." };
-
-  const moved = await db.from("counselling_slots").select("starts_at").eq("id", parsed.data.slotId).single();
+  const moved = await moveBooking(parsed.data.bookingId, parsed.data.slotId);
+  if (!moved.ok) return moved;
   revalidatePath("/", "layout");
-  const oldSlot = before.data.slot_id as string;
-  after(() => syncSlots([parsed.data.slotId, oldSlot]));
-  after(() => notifySessionMoved(parsed.data.bookingId, previousStart, "kites"));
-  const day = istDay(moved.data?.starts_at ?? new Date());
-  redirect(`/admin/calendar?month=${day.slice(0, 7)}&day=${day}&moved=${parsed.data.bookingId}&from=${encodeURIComponent(oldSlot)}`);
+  const day = istDay(moved.startsAt ?? new Date());
+  redirect(`/admin/calendar?month=${day.slice(0, 7)}&day=${day}&moved=${parsed.data.bookingId}&from=${encodeURIComponent(moved.fromSlot ?? "")}`);
 }
 
 /** Cancels a student's session because the counsellor can't take it, and puts any payment on the refund list. */
@@ -131,23 +112,9 @@ export async function cancelForRefund(_: ActionState, form: FormData): Promise<A
   await requireAdmin();
   const id = z.string().uuid().safeParse(form.get("bookingId"));
   if (!id.success) return { ok: false, message: "Invalid booking." };
-  const db = createAdminClient();
-  const { data, error } = await db.from("counselling_bookings")
-    .update({ status: "cancelled", cancelled_at: new Date().toISOString(), hold_expires_at: null })
-    .eq("id", id.data).eq("status", "confirmed").select("slot_id");
-  if (error || !data.length) return { ok: false, message: "This booking can’t be cancelled." };
-  const refund = await db.from("payments")
-    .update({ status: "needs_refund", failure_reason: "Session cancelled by Kitez" })
-    .eq("booking_id", id.data).eq("status", "paid").select("id");
-  revalidatePath("/", "layout");
-  after(() => syncSlots(data.map((b) => b.slot_id)));
-  after(() => notifySessionCancelled(id.data));
-  return {
-    ok: true,
-    message: refund.data?.length
-      ? "Session cancelled. It is listed under Revenue, Refund due."
-      : "Session cancelled.",
-  };
+  const outcome = await cancelSession(id.data);
+  if (outcome.ok) revalidatePath("/", "layout");
+  return outcome;
 }
 
 /** Repairs Google Calendar after a missed update. */
