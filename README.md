@@ -1,6 +1,6 @@
 # Kitez Career Counselling
 
-[![Tests](https://github.com/Abinesh-10/KITES-Career-Counslling/actions/workflows/ci.yml/badge.svg)](https://github.com/Abinesh-10/KITES-Career-Counslling/actions/workflows/ci.yml)
+[![Tests](https://github.com/Abinesh-10/kitez-career-counselling/actions/workflows/ci.yml/badge.svg)](https://github.com/Abinesh-10/kitez-career-counselling/actions/workflows/ci.yml)
 
 **Discover. Explore. Choose.** Public website, student portal, paid video
 programmes, counselling bookings, enquiries and an admin panel with a
