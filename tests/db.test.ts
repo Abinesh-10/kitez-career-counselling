@@ -1492,19 +1492,19 @@ describe("counsellor app devices", () => {
 
   it("keeps one row per phone and rejects junk tokens", async () => {
     const admin = await newStudent();
-    await register(admin, "ExponentPushToken[abcdefghij]");
-    await expect(register(admin, "ExponentPushToken[abcdefghij]")).rejects.toThrow();
+    await register(admin, "tok-abcdefghij-0123456789");
+    await expect(register(admin, "tok-abcdefghij-0123456789")).rejects.toThrow();
     await expect(register(admin, "short")).rejects.toThrow();
   });
 
   it("is removed with the account and cannot be read from the website", async () => {
     const admin = await newStudent();
-    await register(admin, "ExponentPushToken[klmnopqrst]");
+    await register(admin, "tok-klmnopqrst-0123456789");
     for (const role of ["anon", "authenticated"]) {
       await db.exec(`set role ${role}`);
       try {
         await expect(db.query("select * from public.admin_devices")).rejects.toThrow();
-        await expect(register(admin, "ExponentPushToken[uvwxyzabcd]")).rejects.toThrow();
+        await expect(register(admin, "tok-uvwxyzabcd-0123456789")).rejects.toThrow();
       } finally {
         await db.exec("reset role");
       }

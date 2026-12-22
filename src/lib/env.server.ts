@@ -21,6 +21,15 @@ export const serverEnv = {
       privateKey: read("GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY").replace(/\\n/g, "\n"),
     };
   },
+  /** Firebase service account (the whole JSON file, on one line): sends alerts to the counsellor's phone. */
+  get fcm() {
+    try {
+      const raw = JSON.parse(read("FCM_SERVICE_ACCOUNT") || "{}") as { project_id?: string; client_email?: string; private_key?: string };
+      return { projectId: raw.project_id ?? "", clientEmail: raw.client_email ?? "", privateKey: (raw.private_key ?? "").replace(/\\n/g, "\n") };
+    } catch {
+      return { projectId: "", clientEmail: "", privateKey: "" };
+    }
+  },
   get bunny() {
     return {
       libraryId: read("BUNNY_LIBRARY_ID"),

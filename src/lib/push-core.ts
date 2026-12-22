@@ -7,25 +7,24 @@ export type Alert = {
   data?: Record<string, string>;
 };
 
-export type ExpoMessage = { to: string; title: string; body: string; sound: "default"; channelId: string; data: Record<string, string> };
-
-/** One message per phone. */
-export function buildMessages(tokens: string[], alert: Alert): ExpoMessage[] {
-  return tokens.map((to) => ({
-    to,
-    title: alert.title.slice(0, 100),
-    body: alert.body.slice(0, 240),
-    sound: "default",
-    channelId: "alerts",
-    data: alert.data ?? {},
-  }));
+/** One Firebase Cloud Messaging (v1) message for one phone. */
+export function buildMessage(token: string, alert: Alert) {
+  return {
+    message: {
+      token,
+      notification: { title: alert.title.slice(0, 100), body: alert.body.slice(0, 240) },
+      data: alert.data ?? {},
+      android: {
+        priority: "HIGH",
+        notification: { channel_id: "alerts", sound: "default", color: "#0e4a4d" },
+      },
+    },
+  };
 }
 
-/** Tokens Expo says will never work again (app removed, signed out): worth deleting. */
-export function deadTokens(tokens: string[], tickets: unknown): string[] {
-  if (!Array.isArray(tickets)) return [];
-  return tickets.flatMap((t, i) => {
-    const ticket = t as { status?: string; details?: { error?: string } } | null;
-    return ticket?.status === "error" && ticket.details?.error === "DeviceNotRegistered" && tokens[i] ? [tokens[i]] : [];
-  });
+/** True when Firebase says this phone will never receive alerts again (app removed, token replaced). */
+export function isDeadToken(status: number, body: unknown): boolean {
+  if (status === 404) return true;
+  const error = (body as { error?: { status?: string; details?: { errorCode?: string }[] } } | null)?.error;
+  return error?.details?.some((d) => d.errorCode === "UNREGISTERED") === true || error?.status === "NOT_FOUND";
 }

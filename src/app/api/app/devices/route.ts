@@ -3,8 +3,8 @@ import { appJson, appRoute } from "@/lib/app-api";
 
 export const dynamic = "force-dynamic";
 
-// an Expo push token looks like ExponentPushToken[xxxxxxxx]
-const token = z.string().trim().regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,200}\]$/, "Not a push token.");
+// a Firebase registration token: long, letters, digits and - _ :
+const token = z.string().trim().regex(/^[A-Za-z0-9_:.-]{40,300}$/, "Not a push token.");
 
 /** The app calls this after sign-in so this phone gets alerts. Safe to repeat. */
 export const POST = appRoute({
