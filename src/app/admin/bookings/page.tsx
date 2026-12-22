@@ -2,15 +2,28 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cancelBooking, rescheduleBooking } from "@/app/actions/admin";
 import { AdminPage, Pager, pageNumber } from "@/components/admin-ui";
+import { allRows } from "@/lib/all-rows";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { Notes } from "@/components/notes";
 import { StatusBadge } from "@/components/ui";
 import { adminDb, must } from "@/lib/data/admin";
 import { studentWhatsApp } from "@/lib/calendar-core";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { TIME_ZONE, formatDateTime, formatPrice } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Bookings" };
 const SIZE = 25;
+
+const dayLabel = (iso: string) =>
+  new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE }).format(new Date(iso));
+const clock = (iso: string) =>
+  new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE }).format(new Date(iso));
+
+/** Free times grouped under their day, so a long list is easy to scan. */
+function byDay(times: { id: string; startsAt: string }[]) {
+  const days = new Map<string, { id: string; startsAt: string }[]>();
+  for (const t of times) days.set(dayLabel(t.startsAt), [...(days.get(dayLabel(t.startsAt)) ?? []), t]);
+  return [...days.entries()];
+}
 
 export default async function AdminBookings({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const page = pageNumber((await searchParams).page);
@@ -21,6 +34,16 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
       .range((page - 1) * SIZE, page * SIZE - 1);
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped nested join */
   const bookings = must(bookingResult) as any[];
+
+  // the free times students could book right now, per service: the only places a booking can be moved to
+  const upcoming = must(await allRows<{ id: string; service_id: string; starts_at: string; seats_left: number }>(
+    (from, to) => db.rpc("upcoming_slots").range(from, to),
+  ));
+  const freeTimes = new Map<string, { id: string; startsAt: string }[]>();
+  for (const slot of upcoming) {
+    if (slot.seats_left < 1) continue;
+    freeTimes.set(slot.service_id, [...(freeTimes.get(slot.service_id) ?? []), { id: slot.id, startsAt: slot.starts_at }]);
+  }
 
   return (
     <AdminPage title="Counselling bookings" intro="Cancelling a paid session puts its payment on the Revenue page under “Refund due”. Kitez then returns the money itself, by UPI or from the Razorpay dashboard.">
@@ -68,13 +91,30 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
                 <details className="mt-3">
                   <summary className="text-link py-1 text-sm">Manage booking</summary>
                   <div className="mt-3 grid gap-5 md:grid-cols-2">
-                    {status === "confirmed" && (
-                      <ActionForm action={rescheduleBooking} className="space-y-3">
-                        <input type="hidden" name="bookingId" value={b.id} />
-                        <Field name="startsAt" label="Move to (IST)" type="datetime-local" step={900} hint="Must be an open, free time for this service." />
-                        <SubmitButton className="btn btn-outline btn-sm">Reschedule</SubmitButton>
-                      </ActionForm>
-                    )}
+                    {status === "confirmed" && (() => {
+                      // free times for this service, other than the one already booked
+                      const choices = (freeTimes.get(b.slot.service_id) ?? []).filter((t) => t.id !== b.slot.id);
+                      return choices.length ? (
+                        <ActionForm action={rescheduleBooking} className="space-y-3">
+                          <input type="hidden" name="bookingId" value={b.id} />
+                          <Field name="slotId" label="Move to" as="select" required defaultValue="">
+                            <option value="" disabled>Choose a free time</option>
+                            {byDay(choices).map(([day, times]) => (
+                              <optgroup key={day} label={day}>
+                                {times.map((t) => <option key={t.id} value={t.id}>{clock(t.startsAt)}</option>)}
+                              </optgroup>
+                            ))}
+                          </Field>
+                          <SubmitButton className="btn btn-outline btn-sm">Reschedule</SubmitButton>
+                        </ActionForm>
+                      ) : (
+                        <div className="text-sm leading-6">
+                          <p className="font-semibold">Move to another time</p>
+                          <p className="mt-1 text-muted">No other free time for this service. Add more times first, then come back here.</p>
+                          <Link href={`/admin/counselling/${b.slot.service_id}?view=add`} className="text-link mt-1 inline-block py-1">Add times</Link>
+                        </div>
+                      );
+                    })()}
                     <ActionForm action={cancelBooking} confirm="Cancel this booking? This does not refund the payment." className="flex flex-col items-start gap-2">
                       <input type="hidden" name="bookingId" value={b.id} />
                       <SubmitButton className="btn btn-danger btn-sm">Cancel booking</SubmitButton>

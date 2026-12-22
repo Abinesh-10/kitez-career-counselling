@@ -220,28 +220,23 @@ export async function cancelBooking(_: ActionState, form: FormData): Promise<Act
 }
 
 const RESCHEDULE_ERRORS: Record<string, string> = {
-  unavailable: "That slot is no longer open.",
+  unavailable: "That time is no longer free. Refresh the page and choose another.",
   not_confirmed: "Only confirmed bookings can be moved.",
-  different_service: "Choose a slot of the same service.",
-  already_booked: "The student already has a booking in that slot.",
-  full: "That slot is full.",
+  different_service: "Choose a time for the same service.",
+  already_booked: "The student already has a booking at that time.",
+  full: "That time has just been taken. Refresh the page and choose another.",
 };
 
 export async function rescheduleBooking(_: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
-  const parsed = z.object({ bookingId: uuidField, startsAt: z.string() }).safeParse(Object.fromEntries(form));
-  const startsAt = parsed.success ? istLocalToIso(parsed.data.startsAt) : null;
-  if (!parsed.success || !startsAt) return fail("Choose a new date and time.");
+  // the admin picks one of the free times from a list, so the database only has to confirm it is still free
+  const parsed = z.object({ bookingId: uuidField, slotId: uuidField }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail("Choose a new date and time.");
+  const slotId = parsed.data.slotId;
   const db = createAdminClient();
   const before = await db.from("counselling_bookings")
-    .select("slot_id, slot:counselling_slots(service_id, starts_at)").eq("id", parsed.data.bookingId).maybeSingle();
+    .select("slot_id, slot:counselling_slots(starts_at)").eq("id", parsed.data.bookingId).maybeSingle();
   if (!before.data) return fail("Booking not found.");
-  const serviceId = (before.data.slot as unknown as { service_id: string }).service_id;
-  const target = await db.from("counselling_slots")
-    .select("id").eq("service_id", serviceId).eq("starts_at", startsAt).eq("status", "open").maybeSingle();
-  if (target.error) return fail("The booking couldn’t be moved.");
-  if (!target.data) return fail("There is no open time for this service at that moment. Open it first in Services and timings.");
-  const slotId = target.data.id as string;
   const { data, error } = await db.rpc("reschedule_booking", {
     p_booking_id: parsed.data.bookingId, p_new_slot_id: slotId,
   });
