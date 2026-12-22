@@ -41,7 +41,9 @@ export default async function VideoPage({ params, searchParams }: Props) {
   const wantsPreview = (await searchParams).preview === "1" && video.previewEnabled;
   const preview = wantsPreview ? await previewUrl(video.id) : null;
   const loginHref = `/login?next=${encodeURIComponent(`/videos/${slug}`)}`;
-  const canBuy = video.isPublished && (!owned || owned.canRepurchase);
+  // admins never pay: they watch from the admin box below, which doesn't use up any viewings
+  const isAdmin = viewer?.role === "admin";
+  const canBuy = !isAdmin && video.isPublished && (!owned || owned.canRepurchase);
 
   return (
     <div className="container-page py-8 sm:py-12">
@@ -60,7 +62,7 @@ export default async function VideoPage({ params, searchParams }: Props) {
           ) : (
             <Thumbnail
               video={video} sizes="(min-width: 1024px) 46rem, 100vw" priority
-              access={owned && owned.remaining > 0 ? "unlocked" : "locked"}
+              access={isAdmin || (owned && owned.remaining > 0) ? "unlocked" : "locked"}
             />
           )}
           {video.previewEnabled && !wantsPreview && (
@@ -74,7 +76,19 @@ export default async function VideoPage({ params, searchParams }: Props) {
         {/* On phones the price sits directly under the video */}
         <aside className="lg:row-span-2">
           <div className="panel border-t-[3px] border-t-brand p-6 lg:sticky lg:top-24">
-            {owned ? (
+            {isAdmin ? (
+              <>
+                <p className="text-sm font-bold text-lagoon">Admin access</p>
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  No payment is needed for admins. Watching here doesn’t use up any viewings and isn’t counted as a sale.
+                </p>
+                {video.isSample ? (
+                  <p className="mt-4 text-sm leading-6 text-muted">Sample listing. There is no video behind it.</p>
+                ) : (
+                  <Link href={`/videos/${slug}/watch`} className="btn btn-accent mt-5 w-full">Watch full video</Link>
+                )}
+              </>
+            ) : owned ? (
               <>
                 <p className="text-sm font-bold text-lagoon">You own this video</p>
                 <div className="mt-3"><ViewAllowance remaining={owned.remaining} total={Math.max(2, owned.remaining)} /></div>
