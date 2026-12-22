@@ -117,6 +117,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/0017_service_joining_details.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0018_booking_joining_details.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0019_site_testimonials.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0020_admin_devices.sql", "utf8"));
 }, 60_000);
 
 describe("accounts", () => {
@@ -1482,5 +1483,41 @@ describe("testimonials", () => {
         await db.exec("reset role");
       }
     }
+  });
+});
+
+describe("counsellor app devices", () => {
+  const register = (user: string, token: string) =>
+    db.query("insert into public.admin_devices (user_id, push_token) values ($1, $2)", [user, token]);
+
+  it("keeps one row per phone and rejects junk tokens", async () => {
+    const admin = await newStudent();
+    await register(admin, "ExponentPushToken[abcdefghij]");
+    await expect(register(admin, "ExponentPushToken[abcdefghij]")).rejects.toThrow();
+    await expect(register(admin, "short")).rejects.toThrow();
+  });
+
+  it("is removed with the account and cannot be read from the website", async () => {
+    const admin = await newStudent();
+    await register(admin, "ExponentPushToken[klmnopqrst]");
+    for (const role of ["anon", "authenticated"]) {
+      await db.exec(`set role ${role}`);
+      try {
+        await expect(db.query("select * from public.admin_devices")).rejects.toThrow();
+        await expect(register(admin, "ExponentPushToken[uvwxyzabcd]")).rejects.toThrow();
+      } finally {
+        await db.exec("reset role");
+      }
+    }
+    await db.query("delete from public.profiles where id = $1", [admin]);
+    const left = await one<{ n: string }>("select count(*)::text as n from public.admin_devices where user_id = $1", [admin]);
+    expect(left.n).toBe("0");
+  });
+
+  it("lets a payment be marked as announced once", async () => {
+    const col = await one<{ n: string }>(
+      "select count(*)::text as n from information_schema.columns where table_name = 'payments' and column_name = 'admin_notified_at'",
+    );
+    expect(col.n).toBe("1");
   });
 });

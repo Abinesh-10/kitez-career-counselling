@@ -3,6 +3,7 @@ import { addDays, dayStart, istDay } from "@/lib/calendar-core";
 import { emailEnv, isEmailConfigured, sendEmail } from "@/lib/email";
 import { publicEnv } from "@/lib/env";
 import { formatDateTime, formatPrice } from "@/lib/format";
+import { pushToAdmins } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -26,8 +27,9 @@ async function loadBooking(id: string) {
   return data as unknown as Booking | null;
 }
 
-const safely = async (label: string, work: () => Promise<unknown>) => {
-  if (!isEmailConfigured()) return;
+/** `needsEmail: false` is for work that also does something else (a phone alert); sendEmail itself does nothing until email is set up. */
+const safely = async (label: string, work: () => Promise<unknown>, needsEmail = true) => {
+  if (needsEmail && !isEmailConfigured()) return;
   try {
     await work();
   } catch (error) {
@@ -35,39 +37,64 @@ const safely = async (label: string, work: () => Promise<unknown>) => {
   }
 };
 
-export const notifyNewEnquiry = (e: { reference: string; parentName: string; studentName: string; level: string; area: string; phone: string; contactMethod: string }) =>
-  safely("new enquiry", () => sendEmail({
-    to: emailEnv.admin,
-    subject: `New enquiry from ${e.parentName}`,
-    heading: "A new counselling enquiry",
-    lines: [
-      `${e.parentName} wrote about ${e.studentName} (${e.level}).`,
-      `Guidance needed: ${e.area}.`,
-      `Phone: ${e.phone}. They prefer ${e.contactMethod === "whatsapp" ? "WhatsApp" : "a phone call"}.`,
-      `Reference ${e.reference}.`,
-    ],
-    button: { label: "Open enquiries", href: `${site()}/admin/enquiries?status=new` },
-  }));
+export const notifyNewEnquiry = async (e: { reference: string; parentName: string; studentName: string; level: string; area: string; phone: string; contactMethod: string }) => {
+  await Promise.all([
+    pushToAdmins({ title: "New enquiry", body: `${e.parentName} wrote about ${e.studentName} (${e.level}). ${e.area}.`, data: { screen: "enquiries" } }),
+    safely("new enquiry", () => sendEmail({
+      to: emailEnv.admin,
+      subject: `New enquiry from ${e.parentName}`,
+      heading: "A new counselling enquiry",
+      lines: [
+        `${e.parentName} wrote about ${e.studentName} (${e.level}).`,
+        `Guidance needed: ${e.area}.`,
+        `Phone: ${e.phone}. They prefer ${e.contactMethod === "whatsapp" ? "WhatsApp" : "a phone call"}.`,
+        `Reference ${e.reference}.`,
+      ],
+      button: { label: "Open enquiries", href: `${site()}/admin/enquiries?status=new` },
+    })),
+  ]);
+};
 
 /** A student paid by UPI and is waiting: the counsellor has to check the money and approve it. */
-export const notifyUpiClaim = (c: { student: string; item: string; amountPaise: number; utr: string }) =>
-  safely("upi claim", () => sendEmail({
-    to: emailEnv.admin,
-    subject: `UPI payment to check: ${formatPrice(c.amountPaise)} from ${c.student}`,
-    heading: "A UPI payment is waiting to be checked",
-    lines: [
-      `${c.student} says they paid ${formatPrice(c.amountPaise)} for ${c.item}.`,
-      `UTR: ${c.utr}. Check it in your bank or UPI app before approving. Nothing is unlocked until you do.`,
-    ],
-    button: { label: "Open UPI payments", href: `${site()}/admin/upi` },
-  }));
+export const notifyUpiClaim = async (c: { student: string; item: string; amountPaise: number; utr: string }) => {
+  await Promise.all([
+    pushToAdmins({ title: "UPI payment to check", body: `${c.student} says they paid ${formatPrice(c.amountPaise)} for ${c.item}.`, data: { screen: "payments" } }),
+    safely("upi claim", () => sendEmail({
+      to: emailEnv.admin,
+      subject: `UPI payment to check: ${formatPrice(c.amountPaise)} from ${c.student}`,
+      heading: "A UPI payment is waiting to be checked",
+      lines: [
+        `${c.student} says they paid ${formatPrice(c.amountPaise)} for ${c.item}.`,
+        `UTR: ${c.utr}. Check it in your bank or UPI app before approving. Nothing is unlocked until you do.`,
+      ],
+      button: { label: "Open UPI payments", href: `${site()}/admin/upi` },
+    })),
+  ]);
+};
 
 /** After a payment is verified: tells the student and the counsellor, once, however many times it is called. */
 export const notifyBookingConfirmed = (column: "razorpay_order_id" | "razorpay_payment_id", value: string) =>
   safely("booking confirmed", async () => {
     const db = createAdminClient();
-    const { data: payment } = await db.from("payments").select("booking_id").eq(column, value).maybeSingle();
-    if (!payment?.booking_id) return;
+    const { data: payment } = await db.from("payments")
+      .select("id, booking_id, kind, status, description, amount_paise, student:profiles(full_name, email)")
+      .eq(column, value).maybeSingle();
+    if (!payment) return;
+    if (payment.kind === "video") {
+      // a video purchase: only a phone alert for the counsellor, once however many times this runs
+      if (payment.status !== "paid") return;
+      const { data: claimed } = await db.from("payments")
+        .update({ admin_notified_at: new Date().toISOString() }).eq("id", payment.id).is("admin_notified_at", null).select("id");
+      if (!claimed?.length) return;
+      const student = payment.student as unknown as { full_name: string; email: string } | null;
+      await pushToAdmins({
+        title: "Video purchased",
+        body: `${student?.full_name || student?.email || "A student"} bought ${payment.description} (${formatPrice(payment.amount_paise)}).`,
+        data: { screen: "payments" },
+      });
+      return;
+    }
+    if (!payment.booking_id) return;
     // claim the email first, so the webhook and the browser can't both send it
     const { data: claimed } = await db.from("counselling_bookings")
       .update({ confirmation_sent_at: new Date().toISOString() })
@@ -78,6 +105,11 @@ export const notifyBookingConfirmed = (column: "razorpay_order_id" | "razorpay_p
     const when = formatDateTime(b.slot.starts_at);
     const who = b.student?.full_name || "there";
     await Promise.all([
+      pushToAdmins({
+        title: "New paid booking",
+        body: `${b.student?.full_name || b.student?.email || "A student"} booked ${sessionName(b.slot.service.title)} for ${when}.`,
+        data: { screen: "bookings" },
+      }),
       sendEmail({
         to: b.student?.email ?? "",
         subject: `Your Kitez session is booked: ${when}`,
@@ -97,7 +129,7 @@ export const notifyBookingConfirmed = (column: "razorpay_order_id" | "razorpay_p
         button: { label: "Open the calendar", href: `${site()}/admin/calendar?month=${istDay(b.slot.starts_at).slice(0, 7)}&day=${istDay(b.slot.starts_at)}` },
       }),
     ]);
-  });
+  }, false);
 
 /** The counsellor wrote or changed one paid student's joining details: send them to that student only. */
 export const notifyJoiningDetails = (bookingId: string, meetingDetails: string) =>
@@ -124,6 +156,13 @@ export const notifySessionMoved = (bookingId: string, previousStart: string | nu
   safely("session moved", async () => {
     const b = await loadBooking(bookingId);
     if (!b) return;
+    if (by === "student") {
+      await pushToAdmins({
+        title: "A student moved their session",
+        body: `${b.student?.full_name || b.student?.email || "A student"} moved ${sessionName(b.slot.service.title)} to ${formatDateTime(b.slot.starts_at)}.`,
+        data: { screen: "bookings" },
+      });
+    }
     const when = formatDateTime(b.slot.starts_at);
     const was = previousStart ? formatDateTime(previousStart) : null;
     if (by === "kites") {
@@ -147,21 +186,25 @@ export const notifySessionMoved = (bookingId: string, previousStart: string | nu
         button: { label: "Open the calendar", href: `${site()}/admin/calendar?month=${istDay(b.slot.starts_at).slice(0, 7)}&day=${istDay(b.slot.starts_at)}` },
       });
     }
-  });
+  }, false);
 
 /** A student asked for a time that isn't listed: the counsellor decides. */
-export const notifyTimeRequested = (r: { student: string; service: string; startsAt: string; note: string }) =>
-  safely("time requested", () => sendEmail({
-    to: emailEnv.admin,
-    subject: `Time request: ${r.student}, ${formatDateTime(r.startsAt)}`,
-    heading: "A student asked for another time",
-    lines: [
-      `${r.student} would like ${sessionName(r.service)} on ${formatDateTime(r.startsAt)}.`,
-      r.note ? `They wrote: ${r.note}` : "",
-      "Nothing is booked. Approve it if the time suits you, or decline it.",
-    ].filter(Boolean),
-    button: { label: "Open time requests", href: `${site()}/admin/requests` },
-  }));
+export const notifyTimeRequested = async (r: { student: string; service: string; startsAt: string; note: string }) => {
+  await Promise.all([
+    pushToAdmins({ title: "Time request", body: `${r.student} would like ${sessionName(r.service)} on ${formatDateTime(r.startsAt)}.`, data: { screen: "requests" } }),
+    safely("time requested", () => sendEmail({
+      to: emailEnv.admin,
+      subject: `Time request: ${r.student}, ${formatDateTime(r.startsAt)}`,
+      heading: "A student asked for another time",
+      lines: [
+        `${r.student} would like ${sessionName(r.service)} on ${formatDateTime(r.startsAt)}.`,
+        r.note ? `They wrote: ${r.note}` : "",
+        "Nothing is booked. Approve it if the time suits you, or decline it.",
+      ].filter(Boolean),
+      button: { label: "Open time requests", href: `${site()}/admin/requests` },
+    })),
+  ]);
+};
 
 /** The counsellor answered a request. An approval tells the student to pay to confirm. */
 export const notifyTimeDecision = (requestId: string) =>
