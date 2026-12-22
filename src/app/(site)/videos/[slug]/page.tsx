@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckoutButton } from "@/components/checkout-button";
+import { JsonLd } from "@/components/json-ld";
 import { Notice, ViewAllowance } from "@/components/ui";
 import { UpiPay } from "@/components/upi-pay";
 import { Thumbnail } from "@/components/video-list";
@@ -10,15 +11,25 @@ import { getViewer } from "@/lib/auth";
 import { signedEmbedUrl } from "@/lib/bunny";
 import { getOwnedVideos, getVideoBySlug } from "@/lib/data/catalog";
 import { getUpiSettings } from "@/lib/data/upi";
+import { publicEnv } from "@/lib/env";
 import { isAdminDbConfigured, isBunnyConfigured, isRazorpayConfigured } from "@/lib/env.server";
 import { formatDuration, formatPrice } from "@/lib/format";
+import { breadcrumbList, isHiddenFromSearch } from "@/lib/seo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const video = await getVideoBySlug((await params).slug);
-  return video ? { title: video.title, description: video.description.slice(0, 155) } : { title: "Video" };
+  const slug = (await params).slug;
+  const video = await getVideoBySlug(slug);
+  if (!video) return { title: "Video" };
+  return {
+    title: video.title,
+    description: video.description.slice(0, 155),
+    alternates: { canonical: `/videos/${slug}` },
+    // test videos stay reachable by link but out of search results
+    ...(isHiddenFromSearch(slug) ? { robots: { index: false, follow: false } } : {}),
+  };
 }
 
 /** Only the separate preview clip is ever signed here, never the paid video. */
@@ -45,8 +56,32 @@ export default async function VideoPage({ params, searchParams }: Props) {
   const isAdmin = viewer?.role === "admin";
   const canBuy = !isAdmin && video.isPublished && (!owned || owned.canRepurchase);
 
+  const site = publicEnv.siteUrl.replace(/\/$/, "");
+  // markup is only for real, published videos: never the sample listings or the hidden test ones
+  const markup = video.isPublished && !video.isSample && !isHiddenFromSearch(slug);
+
   return (
     <div className="container-page py-8 sm:py-12">
+      {markup && (
+        <>
+          <JsonLd data={breadcrumbList(site, [
+            { name: "Home", path: "/" }, { name: "Programmes", path: "/programmes" }, { name: video.title, path: `/videos/${slug}` },
+          ])} />
+          <JsonLd data={{
+            "@context": "https://schema.org",
+            "@type": "VideoObject",
+            name: video.title,
+            description: video.description || video.title,
+            ...(video.thumbnailUrl ? { thumbnailUrl: [video.thumbnailUrl] } : {}),
+            ...(video.createdAt ? { uploadDate: video.createdAt } : {}),
+            ...(video.durationSeconds ? { duration: `PT${Math.floor(video.durationSeconds / 3600) ? `${Math.floor(video.durationSeconds / 3600)}H` : ""}${Math.floor((video.durationSeconds % 3600) / 60)}M${video.durationSeconds % 60}S` } : {}),
+            publisher: { "@type": "Organization", name: "Kitez Career Counselling", url: site },
+            offers: {
+              "@type": "Offer", url: `${site}/videos/${slug}`, price: (video.pricePaise / 100).toFixed(2), priceCurrency: "INR", availability: "https://schema.org/InStock",
+            },
+          }} />
+        </>
+      )}
       <nav aria-label="Breadcrumb" className="mb-5 text-sm text-muted">
         <Link href="/programmes" className="text-link inline-block py-1">Programmes</Link>
         <span aria-hidden> / </span>

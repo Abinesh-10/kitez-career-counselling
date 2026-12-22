@@ -14,13 +14,15 @@ export type VideoSummary = {
   thumbnailUrl: string | null;
   previewEnabled: boolean;
   isPublished: boolean;
+  /** when the video was added; used for search-engine markup */
+  createdAt?: string;
   /** an illustrative listing shown only while no database is connected */
   isSample?: boolean;
   category: { slug: string; code: string; name: string };
 };
 
 export const VIDEO_COLUMNS =
-  "id, slug, title, description, price_paise, duration_seconds, thumbnail_path, preview_enabled, is_published, category:categories!inner(slug, code, name)";
+  "id, slug, title, description, price_paise, duration_seconds, thumbnail_path, preview_enabled, is_published, created_at, category:categories!inner(slug, code, name)";
 
 export const thumbnailUrl = (path: string | null) =>
   path ? `${publicEnv.supabaseUrl}/storage/v1/object/public/thumbnails/${path}` : null;
@@ -37,6 +39,7 @@ export function toVideo(row: any): VideoSummary {
     thumbnailUrl: thumbnailUrl(row.thumbnail_path),
     previewEnabled: row.preview_enabled,
     isPublished: row.is_published,
+    createdAt: row.created_at,
     category: row.category,
   };
 }

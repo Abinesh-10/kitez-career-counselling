@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookingPicker } from "@/components/booking-picker";
 import { InView } from "@/components/in-view";
+import { JsonLd } from "@/components/json-ld";
 import { InteractiveScale } from "@/components/interactive-scale";
 import { KiteFlock } from "@/components/kite-flock";
 import { Notice } from "@/components/ui";
@@ -10,8 +11,11 @@ import { getViewer } from "@/lib/auth";
 import { listServices, type Service } from "@/lib/data/counselling";
 import { getOffDays } from "@/lib/data/availability";
 import { getUpiSettings } from "@/lib/data/upi";
+import { publicEnv } from "@/lib/env";
 import { isAdminDbConfigured, isRazorpayConfigured } from "@/lib/env.server";
 import { formatPrice } from "@/lib/format";
+import { breadcrumbList } from "@/lib/seo";
+import { FAQ } from "@/content/faq";
 
 export const metadata: Metadata = {
   title: "Online career counselling in Tamil Nadu",
@@ -84,8 +88,16 @@ export default async function CounsellingPage() {
   const counselling = catalogue.services.filter((s) => s.category === "counselling");
   const groups = counselling.filter((s) => s.type === "group");
 
+  const site = publicEnv.siteUrl.replace(/\/$/, "");
+
   return (
     <div className="overflow-x-clip">
+      <JsonLd data={{
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: FAQ.map(({ question, answer }) => ({ "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: answer } })),
+      }} />
+      <JsonLd data={breadcrumbList(site, [{ name: "Home", path: "/" }, { name: "Counselling", path: "/counselling" }])} />
       <header className="bg-sand">
         <div className="container-page py-12 sm:py-16">
           <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl">Counselling Options</h1>
@@ -215,6 +227,24 @@ export default async function CounsellingPage() {
           <div className="self-center border-2 border-brand bg-surface">
             <Bookings {...shared} services={catalogue.services.filter((s) => s.category === "assessment")} enquiryLabel="Ask about assessment" />
           </div>
+        </div>
+      </section>
+
+      {/* plain questions and answers: easy to read, and what search engines and AI assistants quote */}
+      <section id="faq" aria-labelledby="faq-heading" className="scroll-mt-20 border-t border-line bg-sand">
+        <div className="container-page py-14 sm:py-20">
+          <h2 id="faq-heading" className="max-w-2xl text-3xl font-extrabold leading-tight sm:text-4xl">Questions Parents and Students Ask</h2>
+          <dl className="mt-8 max-w-3xl border-t border-line-strong">
+            {FAQ.map(({ question, answer }) => (
+              <div key={question} className="border-b border-line py-6">
+                <dt className="font-display text-lg font-bold text-brand">{question}</dt>
+                <dd className="mt-2 leading-7 text-ink/85">{answer}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-8 text-sm leading-7 text-muted">
+            Something else you want to ask? <Link href="/contact#enquiry" className="text-link">Send an enquiry</Link>.
+          </p>
         </div>
       </section>
 
