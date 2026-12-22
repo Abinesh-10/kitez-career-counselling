@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cancelBooking, rescheduleBooking } from "@/app/actions/admin";
+import { cancelBooking, rescheduleBooking, saveBookingDetails } from "@/app/actions/admin";
 import { AdminPage, Pager, pageNumber } from "@/components/admin-ui";
-import { ActionForm, Field, SubmitButton } from "@/components/form";
+import { ActionForm, EditPanel, Field, SubmitButton } from "@/components/form";
 import { Notes } from "@/components/notes";
 import { StatusBadge } from "@/components/ui";
 import { adminDb, must } from "@/lib/data/admin";
@@ -21,6 +21,24 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
       .range((page - 1) * SIZE, page * SIZE - 1);
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped nested join */
   const bookings = must(bookingResult) as any[];
+  const ids = bookings.map((b) => b.id as string);
+  const own = new Map(
+    ids.length
+      ? must(await db.from("counselling_booking_details").select("booking_id, meeting_details").in("booking_id", ids))
+          .map((row) => [row.booking_id as string, row.meeting_details as string])
+      : [],
+  );
+  const common = new Map(
+    must(await db.from("counselling_service_details").select("service_id, meeting_details"))
+      .map((row) => [row.service_id as string, row.meeting_details as string]),
+  );
+  const slotIds = [...new Set(bookings.map((b) => b.slot.id as string))];
+  const timeDetails = new Map(
+    slotIds.length
+      ? must(await db.from("counselling_slots").select("id, meeting_details").in("id", slotIds))
+          .map((row) => [row.id as string, row.meeting_details as string])
+      : [],
+  );
 
   return (
     <AdminPage title="Counselling bookings" intro="Cancelling a paid session puts its payment on the Revenue page under “Refund due”. Kitez then returns the money itself, by UPI or from the Razorpay dashboard.">
@@ -58,6 +76,28 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
                 );
               })()}
               {b.student_note && <p className="mt-3 whitespace-pre-wrap break-words text-sm"><span className="font-semibold">Student asked:</span> {b.student_note}</p>}
+              {status === "confirmed" && (() => {
+                const mine = (own.get(b.id) ?? "").trim();
+                const shared = (timeDetails.get(b.slot.id) ?? "").trim() || (common.get(b.slot.service_id) ?? "").trim();
+                const shown = mine || shared;
+                return (
+                  <div className="mt-3 max-w-2xl rounded-sm border-l-4 border-lagoon bg-wash p-3">
+                    <p className="text-sm font-bold text-brand">Joining details <span className="font-normal text-muted">· this student sees these under My counselling bookings</span></p>
+                    {shown
+                      ? <p className="mt-1 whitespace-pre-wrap break-words text-sm">{shown}</p>
+                      : <p className="mt-1 text-sm text-danger">Nothing yet. The student sees “Kitez will share joining or venue details here.”</p>}
+                    {shown && !mine && <p className="mt-1 text-xs text-muted">These are the common details for everyone who booked this service. Add details below to give this student their own.</p>}
+                    <EditPanel className="mt-1" label={mine ? "Change this student’s joining details" : "Add joining details for this student"}>
+                      <ActionForm action={saveBookingDetails} className="mt-2 space-y-2">
+                        <input type="hidden" name="bookingId" value={b.id} />
+                        <Field name="meetingDetails" label="Link, room or address, and anything they should bring" as="textarea" maxLength={2000} defaultValue={mine}
+                          hint="Only this student sees it, and only because they have paid. Leave it empty to show the common details instead." />
+                        <SubmitButton className="btn btn-primary btn-sm">Save joining details</SubmitButton>
+                      </ActionForm>
+                    </EditPanel>
+                  </div>
+                );
+              })()}
               <div className="mt-3 max-w-2xl">
                 <Notes
                   notes={[...b.notes].sort((x, y) => y.created_at.localeCompare(x.created_at))}

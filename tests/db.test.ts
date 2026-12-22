@@ -115,6 +115,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/0014_hold_and_booking_fixes.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0015_site_content.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0017_service_joining_details.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0018_booking_joining_details.sql", "utf8"));
 }, 60_000);
 
 describe("accounts", () => {
@@ -1412,9 +1413,40 @@ describe("joining details", () => {
       await db.exec(`set role ${role}`);
       try {
         await expect(db.query("select * from public.counselling_service_details")).rejects.toThrow();
+        await expect(db.query("select * from public.counselling_booking_details")).rejects.toThrow();
       } finally {
         await db.exec("reset role");
       }
     }
+  });
+
+  it("shows a booking's own details to that student only, over the time's and the service's", async () => {
+    const { slot } = await setup("Room 4", "Zoom: https://zoom.example/j/123");
+    const mine = await newStudent();
+    const other = await newStudent();
+    const a = await book(mine, slot);
+    // a one-to-one time has one seat, so the other student gets their own time of the same service
+    const second = await setup("Room 4", "Zoom: https://zoom.example/j/123");
+    const b = await book(other, second.slot);
+    await db.query("insert into public.counselling_booking_details (booking_id, meeting_details) values ($1, $2)", [a, "Meet: https://meet.example/mine"]);
+    expect((await seenBy(mine)).get(a)).toBe("Meet: https://meet.example/mine");
+    expect((await seenBy(other)).get(b)).toBe("Room 4");
+    expect((await seenBy(other)).has(a)).toBe(false);
+  });
+
+  it("falls back when a booking's own details are empty or only spaces", async () => {
+    const { slot } = await setup("", "Zoom: https://zoom.example/j/123");
+    const user = await newStudent();
+    const booking = await book(user, slot);
+    await db.query("insert into public.counselling_booking_details (booking_id, meeting_details) values ($1, '   ')", [booking]);
+    expect((await seenBy(user)).get(booking)).toBe("Zoom: https://zoom.example/j/123");
+  });
+
+  it("shows nothing of a booking's own details until it is paid", async () => {
+    const { slot } = await setup("", "");
+    const user = await newStudent();
+    const booking = await book(user, slot, false);
+    await db.query("insert into public.counselling_booking_details (booking_id, meeting_details) values ($1, 'secret link')", [booking]);
+    expect((await seenBy(user)).has(booking)).toBe(false);
   });
 });

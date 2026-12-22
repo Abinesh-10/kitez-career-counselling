@@ -31,9 +31,9 @@ export function ServiceForm({ service, newType = "individual" }: { service?: Val
         />
       )}
       <Field
-        name="meetingDetails" label="Joining or venue details" as="textarea" rows={5} maxLength={2000}
+        name="meetingDetails" label="Common details for everyone who books this" as="textarea" rows={5} maxLength={2000}
         defaultValue={service?.meetingDetails}
-        hint="Write the Zoom or Google Meet link, or the address, once. Every student with a confirmed booking sees it under My counselling bookings on the website. Nobody else can see it."
+        hint="The shared Zoom or Google Meet link, or the address. Every student who has paid sees it under My counselling bookings. For one student's own link, open that booking in Bookings and use Joining details there."
       />
       <Checkbox name="isActive" label="Open for booking on the website" defaultChecked={service?.isActive ?? true} />
       <SubmitButton pendingLabel="Saving…">{service ? "Save service" : "Create service"}</SubmitButton>

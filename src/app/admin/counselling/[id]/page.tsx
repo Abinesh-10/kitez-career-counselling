@@ -79,15 +79,15 @@ export default async function AdminService({ params, searchParams }: {
           <div className={`mb-5 rounded-sm border px-4 py-3 text-sm ${joiningDetails ? "border-lagoon/30 bg-wash" : "border-warn/40 bg-warn-wash"}`}>
             {joiningDetails ? (
               <>
-                <p className="font-bold">Joining details students see</p>
+                <p className="font-bold">Common details every paid student sees</p>
                 <p className="mt-1 whitespace-pre-wrap break-words">{joiningDetails}</p>
                 <Link href={`${base}?view=details`} className="text-link mt-1 inline-block py-1">Change</Link>
               </>
             ) : (
               <>
-                <p className="font-bold">Students can’t see how to join yet</p>
-                <p className="mt-1">Add the Zoom or Google Meet link (or the venue) once, and every student who books this service sees it.</p>
-                <Link href={`${base}?view=details`} className="btn btn-primary btn-sm mt-3">Add joining details</Link>
+                <p className="font-bold">No common details yet</p>
+                <p className="mt-1">Add the shared Zoom or Google Meet link (or venue) once, and every student who has paid sees it. A student's own joining details, added on the Bookings page, are shown instead.</p>
+                <Link href={`${base}?view=details`} className="btn btn-primary btn-sm mt-3">Add common details</Link>
               </>
             )}
           </div>
@@ -113,7 +113,7 @@ export default async function AdminService({ params, searchParams }: {
                 <input type="hidden" name="serviceId" value={service.id} />
                 <Field name="startsAt" label="Date and start time (IST)" type="datetime-local" required />
                 {group && <Field name="capacity" label="Seats" inputMode="numeric" defaultValue={service.default_capacity} />}
-                <Field name="meetingDetails" label="Different joining details for this time only (optional)" as="textarea" maxLength={2000} hint="Leave empty to use the service’s joining details. No meeting links are created automatically." />
+                <Field name="meetingDetails" label="Different details for this time only (optional)" as="textarea" maxLength={2000} hint="Leave empty to use the service’s common details. No meeting links are created automatically." />
                 <SubmitButton className={group ? "btn btn-primary" : "btn btn-outline"} pendingLabel="Adding…">{group ? "Add date" : "Add this time"}</SubmitButton>
               </ActionForm>
               <p className="mt-5 border-t border-line pt-4 text-sm"><Link href={base} className="text-link">See the timings</Link></p>

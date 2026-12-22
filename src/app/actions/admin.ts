@@ -206,6 +206,26 @@ export async function cancelSlot(_: ActionState, form: FormData): Promise<Action
 
 // ── Bookings ────────────────────────────────────────────────
 
+/** The link or venue for one paid booking. Only that student sees it; it wins over the time's and the service's. */
+export async function saveBookingDetails(_: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const { data, values, failure } = parseForm(
+    z.object({ bookingId: uuidField, meetingDetails: z.string().trim().max(2000, "Use at most 2000 characters.") }),
+    form,
+  );
+  if (failure) return failure;
+  const db = createAdminClient();
+  const booking = await db.from("counselling_bookings").select("status").eq("id", data.bookingId).maybeSingle();
+  if (!booking.data) return fail("Booking not found.", values);
+  if (booking.data.status !== "confirmed") return fail("Joining details can only be added once the booking is paid and confirmed.", values);
+  const { error } = await db.from("counselling_booking_details").upsert(
+    { booking_id: data.bookingId, meeting_details: data.meetingDetails, updated_at: new Date().toISOString() },
+    { onConflict: "booking_id" },
+  );
+  if (error) return fail("The joining details couldn’t be saved. Please try again.", values);
+  return { ...done(data.meetingDetails ? "Joining details saved. The student can see them now." : "Joining details cleared. The student sees the common details again."), values };
+}
+
 export async function cancelBooking(_: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
   const bookingId = uuidField.safeParse(form.get("bookingId"));
